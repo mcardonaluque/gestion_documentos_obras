@@ -10,6 +10,7 @@ use App\Models\DatosEjecucionObras;
 use App\Models\NormativaPpac;
 use App\Models\PlazoObraActivo;
 use App\Models\Prorroga;
+use App\Services\Ejecucion\PlazoEjecucionService;
 use App\Services\Prorrogas\ProrrogaRulesService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -29,8 +30,10 @@ final class RegistrarProrrogaAction
     /**
      * Inyecta el servicio que contiene las reglas de negocio de admisión.
      */
-    public function __construct(private readonly ProrrogaRulesService $rulesService)
-    {
+    public function __construct(
+        private readonly ProrrogaRulesService $rulesService,
+        private readonly PlazoEjecucionService $plazoEjecucionService,
+    ) {
     }
 
     /**
@@ -105,9 +108,10 @@ final class RegistrarProrrogaAction
 
             /** @var PlazoObraActivo $plazo */
             foreach ($plazos as $plazo) {
+                $normativaDeadline = $this->resolveNormativaDeadlineFor($owner, $plazo);
                 $normativaCheck = $this->rulesService->validateNormativaDeadline(
                     $plazo,
-                    $this->resolveNormativaDeadlineFor($owner, $plazo),
+                    $normativaDeadline,
                     $requestDate,
                 );
 
@@ -123,6 +127,7 @@ final class RegistrarProrrogaAction
                     $plazoEjecucion,
                     $requestDate,
                     $newLimit,
+                    $plazo->fase === 'ejecucion' ? $normativaDeadline : null,
                 );
 
                 if (! $validation->valid) {
@@ -149,6 +154,9 @@ final class RegistrarProrrogaAction
             if (! in_array('ejecucion', $targetFases, true)) {
                 return $prorroga;
             }
+
+            // Fecha de prórroga en el acta de replanteo y en las fichas de ejecución e inicio.
+            $this->plazoEjecucionService->registrarProrrogaEjecucion((string) $owner->expediente_id, $newLimit);
 
             $justificationDeadline = $this->rulesService->calculateJustificationDeadline($newLimit);
             $justificationPlazos = PlazoObraActivo::query()

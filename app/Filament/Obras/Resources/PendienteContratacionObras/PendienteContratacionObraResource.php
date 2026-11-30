@@ -124,7 +124,9 @@ final class PendienteContratacionObraResource extends Resource
                         ->searchable()
                         ->native(false),
                     DateTimePicker::make('FechaAdjudicacion')->label('Fecha adjudicación'),
-                    DateTimePicker::make('FechaContrato')->label('Fecha contrato'),
+                    DateTimePicker::make('FechaContrato')
+                        ->label('Fecha firma del contrato')
+                        ->helperText('Se copia a la ficha de ejecución. El acta de replanteo debe firmarse como máximo un mes después.'),
                     TextInput::make('ImporteAdjudicacion')->label('Importe adjudicación')->numeric(),
                     TextInput::make('ImporteAdjudicacion_Pts')->label('Importe adjudicación (pts.)')->numeric(),
                     Select::make('CodContratista')

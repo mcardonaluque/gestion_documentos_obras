@@ -21,6 +21,12 @@ class actadereplanteo extends Model
     public $incrementing = false;
     protected $keyType = 'string';
 
+    /**
+     * Formato independiente del idioma de SQL Server: con idioma español,
+     * 'Y-m-d H:i:s' se interpreta como año-día-mes y falla en created_at/updated_at (datetime).
+     */
+    protected $dateFormat = 'Ymd H:i:s';
+
     protected $fillable = [
         'expediente_id',
         'Fecha_Inicio_Acta_Replanteo',

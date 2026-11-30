@@ -27,6 +27,22 @@ class ObraCedida extends Model
     public $incrementing=false;
     protected $keyType='string';
     public $timestamps = false;
+
+    /**
+     * Formato independiente del idioma de SQL Server: con idioma español,
+     * 'Y-m-d' se interpreta como año-día-mes (10/03 se guardaría como 03/10).
+     */
+    protected $dateFormat = 'Ymd H:i:s';
+
+    /** Las fechas se convierten para que se escriban con $dateFormat. */
+    protected $casts = [
+        'FechaRemisionAyto' => 'datetime',
+        'FechaRecepcionCerti' => 'datetime',
+        'FechaCesion' => 'datetime',
+        'FechaAdjudicacion' => 'datetime',
+        'FechaContrato' => 'datetime',
+        'FechaRemisionInterv' => 'datetime',
+    ];
    // protected $fillable=['TipoActuacion'];
    protected $fillable = [];
    //protected $guarded =[];

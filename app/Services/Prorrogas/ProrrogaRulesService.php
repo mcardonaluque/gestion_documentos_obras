@@ -37,9 +37,15 @@ final class ProrrogaRulesService
         $redaccionDiputacion = in_array($fase, ['proyecto_memoria', 'documentacion'], true)
             && (bool) ($expediente->proyecto?->SubvencionEconRedaccion ?? false);
 
+        $fechaFinPlazo = $plazo->fecha_fin ? Carbon::parse($plazo->fecha_fin)->endOfDay() : null;
         $fechaLimite = in_array($fase, ['proyecto_memoria', 'documentacion', 'ejecucion', 'justificacion'], true)
             ? $this->resolveNormativaDeadline($normativa, $fase, $redaccionDiputacion)
-            : ($plazo->fecha_fin ? Carbon::parse($plazo->fecha_fin)->endOfDay() : null);
+            : $fechaFinPlazo;
+
+        // Rige la fecha más tardía: un plazo contractual o ya prorrogado sustituye a la de normativa.
+        if ($fechaLimite !== null && $fechaFinPlazo !== null && $fechaFinPlazo->greaterThan($fechaLimite)) {
+            $fechaLimite = $fechaFinPlazo;
+        }
 
         return [
             'fase' => $fase,
@@ -107,6 +113,11 @@ final class ProrrogaRulesService
             return new ProrrogaValidationResult(true, null, $maxAllowedDays);
         }
 
+        // El plazo vigente (p. ej. el contractual desde el acta de replanteo) es posterior a la normativa: rige ese.
+        if ($plazo->fecha_fin !== null && Carbon::parse((string) $plazo->fecha_fin)->endOfDay()->greaterThan($normativaDeadline)) {
+            return new ProrrogaValidationResult(true, null, $maxAllowedDays);
+        }
+
         if ($requestDate->greaterThan($normativaDeadline)) {
             $faseLabel = match ((string) $plazo->fase) {
                 'proyecto_memoria' => 'presentación de proyecto/memoria',
@@ -137,7 +148,10 @@ final class ProrrogaRulesService
      * 3. Cualquier prórroga se solicita con al menos {@see self::DIAS_ANTELACION_MINIMA}
      *    días naturales de antelación sobre el plazo vigente.
      * 4. Máximo concedible:
-     *    - ejecución: la mitad del plazo inicialmente concedido (dias_base);
+     *    - ejecución: sin tope mientras la nueva fecha no supere el límite de
+     *      terminación de la normativa PPAC; si lo supera, la ampliación total
+     *      acumulada sobre el fin contractual no puede exceder la mitad del
+     *      plazo inicialmente concedido (dias_base);
      *    - justificación: un mes sobre el plazo vigente;
      *    - resto (aprobación): la mitad del plazo base.
      *
@@ -145,6 +159,7 @@ final class ProrrogaRulesService
      * @param PlazoObraActivo|null $plazoEjecucion Plazo activo de ejecución (necesario para justificación).
      * @param CarbonInterface $requestDate Fecha de la solicitud.
      * @param CarbonInterface $newLimit Nueva fecha límite solicitada.
+     * @param CarbonInterface|null $limitePpac Fecha límite de terminación de la normativa PPAC (ejecución).
      */
     public function validateAdmission(
         ProrrogaTipo $tipo,
@@ -152,6 +167,7 @@ final class ProrrogaRulesService
         ?PlazoObraActivo $plazoEjecucion,
         CarbonInterface $requestDate,
         CarbonInterface $newLimit,
+        ?CarbonInterface $limitePpac = null,
     ): ProrrogaValidationResult {
         $fechaFin = Carbon::parse((string) $plazo->fecha_fin)->startOfDay();
         $nuevaFecha = Carbon::parse($newLimit)->startOfDay();
@@ -215,6 +231,10 @@ final class ProrrogaRulesService
             return new ProrrogaValidationResult(true, null, $maxAllowedDays);
         }
 
+        if ($tipo === ProrrogaTipo::EJECUCION) {
+            return $this->validateEjecucionMaximum($plazo, $nuevaFecha, $limitePpac, $maxAllowedDays);
+        }
+
         if ($maxAllowedDays <= 0) {
             return new ProrrogaValidationResult(
                 false,
@@ -226,9 +246,53 @@ final class ProrrogaRulesService
         if ($diasSolicitados > $maxAllowedDays) {
             return new ProrrogaValidationResult(
                 false,
-                $tipo === ProrrogaTipo::EJECUCION
-                    ? "La prórroga de ejecución no puede exceder la mitad del plazo inicialmente concedido ({$maxAllowedDays} días)."
-                    : "La prórroga no puede exceder la mitad del plazo base ({$maxAllowedDays} días).",
+                "La prórroga no puede exceder la mitad del plazo base ({$maxAllowedDays} días).",
+                $maxAllowedDays,
+            );
+        }
+
+        return new ProrrogaValidationResult(true, null, $maxAllowedDays);
+    }
+
+    /**
+     * Máximo de la prórroga de ejecución.
+     *
+     * Dentro del límite PPAC no hay tope. Por encima, la nueva fecha no puede
+     * pasar de fin contractual + mitad del plazo inicial, contando todas las
+     * prórrogas ya concedidas (fin contractual = inicio + dias_base o, si no
+     * consta el inicio, fecha fin vigente − días ya prorrogados).
+     */
+    private function validateEjecucionMaximum(
+        PlazoObraActivo $plazo,
+        Carbon $nuevaFecha,
+        ?CarbonInterface $limitePpac,
+        int $maxAllowedDays,
+    ): ProrrogaValidationResult {
+        if ($limitePpac !== null && $nuevaFecha->lessThanOrEqualTo(Carbon::parse($limitePpac)->startOfDay())) {
+            return new ProrrogaValidationResult(true, null, $maxAllowedDays);
+        }
+
+        if ($maxAllowedDays <= 0) {
+            return new ProrrogaValidationResult(
+                false,
+                'No consta el plazo inicialmente concedido (días base) para calcular el máximo de la prórroga.',
+                $maxAllowedDays,
+            );
+        }
+
+        $diasBase = (int) $plazo->dias_base;
+        $finContractual = $plazo->fecha_inicio !== null
+            ? Carbon::parse((string) $plazo->fecha_inicio)->startOfDay()->addDays($diasBase)
+            : Carbon::parse((string) $plazo->fecha_fin)->startOfDay()->subDays((int) ($plazo->dias_prorroga_acumulados ?? 0));
+        $fechaMaxima = $finContractual->copy()->addDays($maxAllowedDays);
+
+        if ($nuevaFecha->greaterThan($fechaMaxima)) {
+            $ppac = $limitePpac !== null ? ' (límite PPAC ' . Carbon::parse($limitePpac)->format('d/m/Y') . ')' : '';
+
+            return new ProrrogaValidationResult(
+                false,
+                "Superado el plazo de la normativa{$ppac}, la prórroga de ejecución no puede exceder la mitad del plazo "
+                    . "inicialmente concedido ({$maxAllowedDays} días en total): fecha máxima " . $fechaMaxima->format('d/m/Y') . '.',
                 $maxAllowedDays,
             );
         }

@@ -5,8 +5,11 @@ namespace App\Filament\Obras\Resources\ActasDeReplanteo;
 use App\Filament\Obras\Resources\ActasDeReplanteo\Pages\CreateActadereplanteo;
 use App\Filament\Obras\Resources\ActasDeReplanteo\Pages\EditActadereplanteo;
 use App\Filament\Obras\Resources\ActasDeReplanteo\Pages\ListActadereplanteos;
+use App\Models\actadereplanteo;
 use App\Models\DatosEjecucionObras;
 use App\Models\Planes;
+use App\Services\Ejecucion\PlazoEjecucionService;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -59,9 +62,15 @@ class ActasdereplanteoResource extends Resource
                     ->required()
                     ->maxLength(50),
                 DateFieldRules::apply(DateTimePicker::make('Fecha_Inicio_Acta_Replanteo')
-                    ->label('Fecha inicio')),
+                    ->label('Fecha inicio')
+                    ->helperText('Como máximo un mes después de la firma del contrato. Inicia el plazo de ejecución.')
+                    ->rule(fn (Get $get, ?actadereplanteo $record): \Closure => PlazoEjecucionService::reglaInicioActa(
+                        fn (): mixed => $get('expediente_id'),
+                        $record?->getRawOriginal('Fecha_Inicio_Acta_Replanteo'),
+                    ))),
                 DateFieldRules::apply(DateTimePicker::make('Fecha_Final_Acta_Replanteo')
-                    ->label('Fecha final')),
+                    ->label('Fecha final')
+                    ->helperText('Si se deja vacía se calcula: inicio + plazo de ejecución.')),
                 DateFieldRules::apply(DateTimePicker::make('Fecha_Prorroga_Acta_Replanteo')
                     ->label('Fecha prorroga')),
                 Toggle::make('Indicador_Impresion_AR')

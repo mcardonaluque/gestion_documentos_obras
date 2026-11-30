@@ -2,6 +2,8 @@
 
 namespace App\Filament\Obras\Resources\DatosEjecucionObras\RelationManagers;
 
+use App\Models\actadereplanteo;
+use App\Services\Ejecucion\PlazoEjecucionService;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -29,8 +31,16 @@ class ActaReplanteoRelationManager extends RelationManager
         return $schema
             ->columns(2)
             ->components([
-                DateTimePicker::make('Fecha_Inicio_Acta_Replanteo'),
-                DateTimePicker::make('Fecha_Final_Acta_Replanteo'),
+                DateTimePicker::make('Fecha_Inicio_Acta_Replanteo')
+                    ->label('Fecha inicio')
+                    ->helperText('Como máximo un mes después de la firma del contrato. Inicia el plazo de ejecución.')
+                    ->rule(fn (?actadereplanteo $record): \Closure => PlazoEjecucionService::reglaInicioActa(
+                        fn (): mixed => $this->getOwnerRecord()->getAttribute('expediente_id'),
+                        $record?->getRawOriginal('Fecha_Inicio_Acta_Replanteo'),
+                    )),
+                DateTimePicker::make('Fecha_Final_Acta_Replanteo')
+                    ->label('Fecha final')
+                    ->helperText('Si se deja vacía se calcula: inicio + plazo de ejecución.'),
                 DateTimePicker::make('Fecha_Prorroga_Acta_Replanteo'),
                 Toggle::make('Indicador_Impresion_AR'),
                 Toggle::make('Indicador_Recepcion_AR'),

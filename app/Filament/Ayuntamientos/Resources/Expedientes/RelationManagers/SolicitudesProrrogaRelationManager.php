@@ -166,6 +166,9 @@ class SolicitudesProrrogaRelationManager extends RelationManager
                 $plazoEjecucion,
                 now(),
                 Carbon::parse((string) $requestData['fecha_limite_nueva']),
+                $tipo === ProrrogaTipo::EJECUCION
+                    ? $rulesService->resolveNormativaDeadline($requestWindow['normativa'], 'ejecucion')
+                    : null,
             );
 
             if (! $admission->valid) {

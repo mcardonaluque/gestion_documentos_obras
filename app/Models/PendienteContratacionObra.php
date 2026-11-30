@@ -22,9 +22,18 @@ class PendienteContratacionObra extends Model
     protected $keyType = 'string';
     protected $guarded = [];
 
+    /**
+     * Formato independiente del idioma de SQL Server: con idioma español,
+     * 'Y-m-d' se interpreta como año-día-mes (10/03 se guardaría como 03/10).
+     */
+    protected $dateFormat = 'Ymd H:i:s';
+
     protected $casts = [
+        'FechaRecepcion' => 'datetime',
         'FechaAdjudicacion' => 'datetime',
         'FechaContrato' => 'datetime',
+        'FechaRemisionMAP' => 'datetime',
+        'FechaComunicacionAyto' => 'datetime',
         'ImporteAdjudicacion' => 'decimal:2',
         'ImporteAdjudicacion_Pts' => 'decimal:2',
     ];

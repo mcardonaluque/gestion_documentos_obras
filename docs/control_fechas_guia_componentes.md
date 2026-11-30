@@ -366,6 +366,29 @@ Secuencia cuando el usuario edita `Fecha_Inicio_Acta_Replanteo` en *Actas de rep
 
 Si el mismo acta se guarda desde el **RelationManager** de *Datos de ejecución*, no hay P1–P3, pero P4–P10 ocurren igual.
 
+### 12.1 Plazo de ejecución contractual (contrato → acta → plazo activo)
+
+Piezas: `App\Services\Ejecucion\PlazoEjecucionService`, `App\Observers\ContratoObraObserver` y `App\Observers\ActaReplanteoObserver`.
+
+Los dos observers se registran en `AppServiceProvider` **antes** que `DateRuleObserver`, para que las reglas de fechas vean la fecha final del acta ya calculada.
+
+1. **Firma del contrato.** Se graba `FechaContrato` en *Contratación* (`PendienteContratacionObras`) o en *Cesión al Ayuntamiento* (`ObrasCedidas`).
+   - `ContratoObraObserver::saved` llama a `sincronizarContrato()`, que copia la fecha a `Datos_Ejecucion_Obras.FechaContrato`.
+   - Si la obra aún no tiene plazo, se toma del proyecto: `Proyectos.plazo` y `UnidadPlazo` pasan a `PlazoEjecucion` y `UnidadPlazoEjecucion`.
+   - Si la obra no tiene ficha de ejecución, se crea a partir de la de inicio.
+2. **Acta de replanteo.** Al guardarla, `ActaReplanteoObserver::saving`:
+   - si cambia `Fecha_Inicio_Acta_Replanteo`, comprueba que esté entre la firma del contrato y un mes después (`validarInicioActa`). La misma regla está en el formulario, para que el error aparezca en el campo;
+   - si `Fecha_Final_Acta_Replanteo` está vacía, la rellena con inicio + plazo de ejecución (`completarActa`).
+3. **Propagación.** En `ActaReplanteoObserver::saved`, `sincronizarActa()` copia las fechas a tres sitios, con `update` directo y sin eventos:
+   - a `Datos_Ejecucion_Obras`;
+   - a `DatosInicioDeObras`: `fecha_prev_comienzo_obra`, `fecha_prev_term_obra` y `fecha_prev_prorroga`;
+   - al plazo activo de ejecución (`PlazosObraActivos`), con `fecha_inicio` = acta, `dias_base` = plazo contractual en días y `fecha_fin` = fin contractual + días ya prorrogados.
+4. **Prórroga de ejecución.** `RegistrarProrrogaAction` amplía el plazo activo y anota la nueva fecha en `Fecha_Prorroga_Acta_Replanteo` y en las fichas (`registrarProrrogaEjecucion`).
+   - El máximo lo valida `ProrrogaRulesService::validateAdmission()`: sin tope mientras la nueva fecha no supere el límite de terminación PPAC.
+   - Si lo supera, la ampliación acumulada sobre el fin contractual tiene como máximo la mitad del plazo inicial.
+
+Las fechas se escriben en formato `Ymd H:i:s`. Las columnas `smalldatetime` y `datetime` de SQL Server con idioma español leen `Y-m-d` como año-día-mes.
+
 ---
 
 ## 13. Reglas activas (BD `Obras_test`, 26/11/2026)

@@ -95,7 +95,9 @@ class ObraCedidaResource extends Resource
                 TextInput::make('NIFContratista')
                     ->maxLength(15),
                 ]),
-                DateFieldRules::apply(DateTimePicker::make('FechaContrato')),
+                DateFieldRules::apply(DateTimePicker::make('FechaContrato')
+                    ->label('Fecha firma del contrato')
+                    ->helperText('Se copia a la ficha de ejecución. El acta de replanteo debe firmarse como máximo un mes después.')),
                 DateFieldRules::apply(DateTimePicker::make('FechaRemisionInterv')),
                 TextInput::make('ImporteAdjudicacion')
                     ->numeric(),

@@ -2,6 +2,11 @@
 
 namespace App\Providers;
 
+use App\Models\actadereplanteo;
+use App\Models\ObraCedida;
+use App\Models\PendienteContratacionObra;
+use App\Observers\ActaReplanteoObserver;
+use App\Observers\ContratoObraObserver;
 use App\Observers\DateRuleObserver;
 use Illuminate\Auth\Events\Attempting;
 use Illuminate\Auth\Events\Authenticated;
@@ -90,6 +95,14 @@ class AppServiceProvider extends ServiceProvider
                 );
             });
         }
+
+        // Plazo de ejecución contractual: firma del contrato -> ficha de ejecución,
+        // acta de replanteo -> ejecución, inicio y plazo activo (PlazoEjecucionService).
+        // Se registran antes que DateRuleObserver para que las reglas de fechas vean
+        // la fecha final del acta ya calculada (inicio + plazo).
+        PendienteContratacionObra::observe(ContratoObraObserver::class);
+        ObraCedida::observe(ContratoObraObserver::class);
+        actadereplanteo::observe(ActaReplanteoObserver::class);
 
         /** @var array<int, class-string<Model>> $models */
         $models = config('date_rules.observed_models', []);

@@ -2,6 +2,10 @@
 
 namespace App\Filament\Obras\Resources\DatosEjecucionObras;
 
+use App\Services\Ejecucion\PlazoEjecucionService;
+use Carbon\Carbon;
+use Filament\Forms\Components\DatePicker;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Select;
 use Filament\Tables\Columns\TextColumn;
@@ -105,6 +109,31 @@ class DatosEjecucionObrasResource extends Resource
                     ->disabled(),
                 Select::make('team_id')
                     ->relationship('team', 'name'),
+                // Contrato y plazo de ejecución (requiere la migración 2026_11_26_100000).
+                DatePicker::make('FechaContrato')
+                    ->label('Fecha firma del contrato')
+                    ->helperText('Se copia desde la contratación o la cesión al Ayuntamiento.')
+                    ->disabled()
+                    ->dehydrated(false)
+                    ->columnSpan(2)
+                    ->visible(fn (): bool => app(PlazoEjecucionService::class)->tieneColumnasContrato()),
+                TextInput::make('PlazoEjecucion')
+                    ->label('Plazo de ejecución')
+                    ->numeric()
+                    ->minValue(0)
+                    ->helperText('Fijado en la contratación. Cuenta desde el acta de replanteo.')
+                    ->columnSpan(2)
+                    ->visible(fn (): bool => app(PlazoEjecucionService::class)->tieneColumnasContrato()),
+                Select::make('UnidadPlazoEjecucion')
+                    ->label('Unidad')
+                    ->options(['d' => 'Días', 'm' => 'Meses', 'a' => 'Años'])
+                    ->default('m')
+                    ->visible(fn (): bool => app(PlazoEjecucionService::class)->tieneColumnasContrato()),
+                TextEntry::make('fin_contractual')
+                    ->label('Fin contractual (acta + plazo)')
+                    ->state(fn (?DatosEjecucionObras $record): string => self::finContractualTexto($record))
+                    ->columnSpan(2)
+                    ->visible(fn (): bool => app(PlazoEjecucionService::class)->tieneColumnasContrato()),
                 Livewire::make(DocumentosTable::class, [
                     'expedienteSeleccionado' => (string) ($record?->expediente_id ?? ''),
                     'fases' => ['contratacion', 'cesion', 'ejecucion'],
@@ -115,6 +144,22 @@ class DatosEjecucionObrasResource extends Resource
             ]);
     }
     use CommonFilters;
+
+    /** Fecha fin contractual (inicio del acta + plazo de ejecución) para mostrar en la ficha. */
+    private static function finContractualTexto(?DatosEjecucionObras $record): string
+    {
+        if ($record?->Fecha_Inicio_Acta_Replanteo === null) {
+            return 'Sin acta de replanteo';
+        }
+
+        $fin = app(PlazoEjecucionService::class)->fechaFinContractual(
+            Carbon::parse($record->Fecha_Inicio_Acta_Replanteo),
+            $record->PlazoEjecucion,
+            $record->UnidadPlazoEjecucion,
+        );
+
+        return $fin?->format('d/m/Y') ?? 'Sin plazo de ejecución';
+    }
 
     /**
      * Define la tabla del listado de ejecución, con columnas de las actas

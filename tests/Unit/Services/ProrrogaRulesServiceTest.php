@@ -61,6 +61,38 @@ class ProrrogaRulesServiceTest extends TestCase
         $this->assertStringContainsString('mitad del plazo inicialmente concedido', (string) $excede->message);
     }
 
+    public function test_la_prorroga_de_ejecucion_no_tiene_tope_dentro_del_limite_ppac(): void
+    {
+        $service = new ProrrogaRulesService();
+        // Acta 01/09/2026 + 120 días: fin contractual 30/12/2026.
+        $plazo = new PlazoObraActivo(['fase' => 'ejecucion', 'fecha_inicio' => '2026-09-01', 'fecha_fin' => '2026-12-30', 'dias_base' => 120]);
+
+        $result = $service->validateAdmission(
+            ProrrogaTipo::EJECUCION, $plazo, null, Carbon::parse('2026-11-01'), Carbon::parse('2027-06-30'), Carbon::parse('2027-06-30'),
+        );
+
+        $this->assertTrue($result->valid);
+    }
+
+    public function test_superado_el_limite_ppac_la_prorroga_de_ejecucion_acumulada_no_excede_la_mitad(): void
+    {
+        $service = new ProrrogaRulesService();
+        $ppac = Carbon::parse('2026-12-31');
+        // Fin contractual 30/12/2026, ya prorrogado 30 días (29/01/2027). Máximo: 30/12/2026 + 60 = 28/02/2027.
+        $plazo = new PlazoObraActivo([
+            'fase' => 'ejecucion', 'fecha_inicio' => '2026-09-01', 'fecha_fin' => '2027-01-29',
+            'dias_base' => 120, 'dias_prorroga_acumulados' => 30,
+        ]);
+        $solicitud = Carbon::parse('2027-01-10');
+
+        $enMaximo = $service->validateAdmission(ProrrogaTipo::EJECUCION, $plazo, null, $solicitud, Carbon::parse('2027-02-28'), $ppac);
+        $excede = $service->validateAdmission(ProrrogaTipo::EJECUCION, $plazo, null, $solicitud, Carbon::parse('2027-03-01'), $ppac);
+
+        $this->assertTrue($enMaximo->valid);
+        $this->assertFalse($excede->valid);
+        $this->assertStringContainsString('28/02/2027', (string) $excede->message);
+    }
+
     public function test_la_prorroga_de_justificacion_es_como_maximo_de_un_mes(): void
     {
         $service = new ProrrogaRulesService();

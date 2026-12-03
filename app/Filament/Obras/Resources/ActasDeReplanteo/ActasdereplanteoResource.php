@@ -173,6 +173,9 @@ class ActasdereplanteoResource extends Resource
                     )),
                 Filter::make('busqueda')
                     ->label('Búsqueda rápida')
+                    // Resto de la fila (4 de 6 columnas) con sus campos en línea.
+                    ->columnSpan(5)
+                    ->columns(5)
                     ->schema([
                         TextInput::make('expediente_id')
                             ->label('Expediente'),
@@ -181,9 +184,10 @@ class ActasdereplanteoResource extends Resource
                         TextInput::make('subreferencia')
                             ->label('Subreferencia'),
                         TextInput::make('nombre_obra')
-                            ->label('Nombre obra'),
+                            ->label('Nombre obra')
+                            ->columnSpan(2)
                     ])
-                    ->columns(4)
+
                     ->query(function (Builder $query, array $data): Builder {
                         return $query
                             ->when(filled($data['expediente_id'] ?? null), fn (Builder $query): Builder => $query->where('expediente_id', 'like', '%' . $data['expediente_id'] . '%'))
@@ -191,7 +195,10 @@ class ActasdereplanteoResource extends Resource
                             ->when(filled($data['subreferencia'] ?? null), fn (Builder $query): Builder => $query->whereHas('ejecucion', fn (Builder $query): Builder => $query->where('subreferencia', '=', $data['subreferencia'])))
                             ->when(filled($data['nombre_obra'] ?? null), fn (Builder $query): Builder => $query->whereHas('ejecucion.obra', fn (Builder $query): Builder => $query->where('nombre_obra1', 'like', '%' . $data['nombre_obra'] . '%')));
                     }),
-            ], layout: FiltersLayout::AboveContent)
+
+            ],layout: FiltersLayout::AboveContent)
+            // Una sola fila: Programa (1) + Año (1) + Búsqueda rápida (4) en rejilla de 6.
+            ->filtersFormColumns(7)
             ->recordActions([
                 EditAction::make(),
             ])

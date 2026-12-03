@@ -46,6 +46,62 @@ final class ImpresionPlantillaSqlServerService
         string $nombreDescarga,
         array $valoresVariables = [],
     ): BinaryFileResponse {
+        [$rutaPlantilla, $valores] = $this->prepararPlantilla(
+            $nombreDocumento,
+            $procedimiento,
+            $parametrosProcedimiento,
+            $mapaVariablesColumnas,
+            $valoresVariables,
+        );
+
+        return $this->wordTemplatePrintService->downloadPdfFromTemplate($rutaPlantilla, $valores, $nombreDescarga);
+    }
+
+    /**
+     * Genera el DOCX editable de un documento heredado configurado en RegistroModelos.
+     *
+     * Misma resolución de plantilla y variables que {@see descargarPdf}, pero
+     * entregando el Word para su edición antes de imprimirlo a PDF.
+     *
+     * @param array<string, bool|float|int|string|null> $parametrosProcedimiento
+     * @param array<string, string> $mapaVariablesColumnas Variable Word => columna devuelta por el procedimiento.
+     * @param array<string, string> $valoresVariables Valores calculados con prioridad sobre las columnas.
+     * @throws RuntimeException Cuando no existe la plantilla, faltan variables o el procedimiento no devuelve filas.
+     */
+    public function descargarDocx(
+        string $nombreDocumento,
+        ProcedimientoAlmacenadoObras $procedimiento,
+        array $parametrosProcedimiento,
+        array $mapaVariablesColumnas,
+        string $nombreDescarga,
+        array $valoresVariables = [],
+    ): BinaryFileResponse {
+        [$rutaPlantilla, $valores] = $this->prepararPlantilla(
+            $nombreDocumento,
+            $procedimiento,
+            $parametrosProcedimiento,
+            $mapaVariablesColumnas,
+            $valoresVariables,
+        );
+
+        return $this->wordTemplatePrintService->downloadDocxFromTemplate($rutaPlantilla, $valores, $nombreDescarga);
+    }
+
+    /**
+     * Resuelve la plantilla y el mapa de valores comunes a PDF y DOCX.
+     *
+     * @param array<string, bool|float|int|string|null> $parametrosProcedimiento
+     * @param array<string, string> $mapaVariablesColumnas
+     * @param array<string, string> $valoresVariables
+     * @return array{0: string, 1: array<string, string>} Ruta de la plantilla y valores resueltos.
+     */
+    private function prepararPlantilla(
+        string $nombreDocumento,
+        ProcedimientoAlmacenadoObras $procedimiento,
+        array $parametrosProcedimiento,
+        array $mapaVariablesColumnas,
+        array $valoresVariables,
+    ): array {
         $plantilla = $this->repository->findTemplateByName($nombreDocumento);
         $variables = $this->repository->getWordVariables($plantilla);
         $rows = $this->ejecutorProcedimientos->ejecutar($procedimiento, $parametrosProcedimiento);
@@ -58,11 +114,10 @@ final class ImpresionPlantillaSqlServerService
             throw new RuntimeException('El procedimiento no ha devuelto datos para el documento solicitado.');
         }
 
-        return $this->wordTemplatePrintService->downloadPdfFromTemplate(
+        return [
             $this->resolveTemplatePath($plantilla),
             $this->buildValues($variables, $rows[0], $mapaVariablesColumnas, $valoresVariables),
-            $nombreDescarga,
-        );
+        ];
     }
 
     /**

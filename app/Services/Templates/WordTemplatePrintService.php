@@ -95,6 +95,32 @@ final class WordTemplatePrintService
     }
 
     /**
+     * Genera un DOCX editable desde una plantilla y valores de placeholders ya resueltos.
+     *
+     * @param  array<string, string>  $values
+     */
+    public function downloadDocxFromTemplate(
+        string $templatePath,
+        array $values,
+        string $downloadBaseName,
+    ): BinaryFileResponse {
+        if (! is_file($templatePath)) {
+            throw new RuntimeException(sprintf('No existe la plantilla Word configurada: %s', $templatePath));
+        }
+
+        $usesLegacyPlainPlaceholders = strtolower(pathinfo($templatePath, PATHINFO_EXTENSION)) === 'dot';
+        $processor = new TemplateProcessor($this->prepareTemplateForProcessor($templatePath));
+
+        $this->replaceTemplateValues($processor, $values, $usesLegacyPlainPlaceholders);
+
+        $docxPath = $this->createTemporaryFilePath('docx');
+        $processor->saveAs($docxPath);
+        $downloadName = $this->buildDownloadNameFromBase($downloadBaseName, 'docx');
+
+        return response()->download($docxPath, $downloadName)->deleteFileAfterSend(true);
+    }
+
+    /**
      * Convierte un DOCX ya generado a PDF con el conversor corporativo.
      */
     public function convertDocxToPdf(string $docxPath): string

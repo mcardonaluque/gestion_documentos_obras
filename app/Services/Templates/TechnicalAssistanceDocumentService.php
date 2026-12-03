@@ -38,7 +38,26 @@ final class TechnicalAssistanceDocumentService
      */
     public function downloadPdf(DatosDeInicioDeObras $obra): BinaryFileResponse
     {
-        return $this->impresionPlantilla->descargarPdf(
+        return $this->impresionPlantilla->descargarPdf(...$this->buildRequest($obra));
+    }
+
+    /**
+     * Genera el DOCX editable de la petición de ayuda técnica para revisarlo
+     * antes de imprimirlo a PDF y enviarlo a firma.
+     */
+    public function downloadDocx(DatosDeInicioDeObras $obra): BinaryFileResponse
+    {
+        return $this->impresionPlantilla->descargarDocx(...$this->buildRequest($obra));
+    }
+
+    /**
+     * Argumentos comunes de generación (plantilla, procedimiento, parámetros y variables).
+     *
+     * @return array{0: string, 1: ProcedimientoAlmacenadoObras, 2: array<string, int|string>, 3: array<string, string>, 4: string, 5: array<string, string>}
+     */
+    private function buildRequest(DatosDeInicioDeObras $obra): array
+    {
+        return [
             self::TEMPLATE_NAME,
             ProcedimientoAlmacenadoObras::DatosListados,
             [
@@ -50,7 +69,7 @@ final class TechnicalAssistanceDocumentService
             self::LEGACY_VARIABLE_COLUMNS,
             'peticion-ayuda-tecnica',
             $this->buildComputedValues($obra),
-        );
+        ];
     }
 
     /**

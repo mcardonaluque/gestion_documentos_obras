@@ -29,6 +29,7 @@ use App\Forms\Components\ImportesManagement;
 use App\Forms\Components\PlazosObraInfo;
 use App\Models\AyudaTecnica;
 use App\Models\DatosDeInicioDeObras;
+use App\Models\FormaEjecucion;
 use App\Services\Importes\ImportesManagementRepository;
 use App\Services\Templates\PeticionActaReplanteoDocumentService;
 use App\Services\Templates\TechnicalAssistanceDocumentService;
@@ -601,6 +602,16 @@ class DatosDeInicioDeObrasResource extends BaseResource
             ...self::getCommonFilters(),
             self::getMunicipioFromInicioObrasFilter(),
             self::getZonaFromInicioObrasFilter(),
+            \Filament\Tables\Filters\SelectFilter::make('forma_ejecucion')
+                ->label('Forma de ejecución')
+                ->searchable()
+                ->preload()
+                ->options(
+                    fn (): array => FormaEjecucion::query()
+                        ->orderBy('DEN_CONTRATA')
+                        ->pluck('DEN_CONTRATA', 'COD_CONTRATA')
+                        ->toArray()
+                ),
            ],layout: FiltersLayout::AboveContent)
             ->recordActions([
                EditAction::make()   ,

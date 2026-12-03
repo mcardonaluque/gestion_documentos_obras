@@ -84,7 +84,7 @@ final class PendienteContratacionObraResource extends Resource
         return $schema
             ->columns(1)
             ->components([
-            Section::make('Datos del contratista')
+            Section::make('Datos del expediente')
                 ->visibleOn('edit')
                 ->columns(4)
                 ->schema([

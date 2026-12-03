@@ -10,7 +10,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Ayuda técnica prestada a una obra (redacción y dirección).
  *
  * Registra los departamentos redactores y directores, así como las
- * subvenciones económicas asociadas. Tabla 'Ayuda_Tecnica' en la conexión
+ * subvenciones económicas asociadas y la traza del envío a firma de la
+ * petición de ayuda técnica (archivo, tipo documental, id y fecha de la
+ * petición en el Tramitador). Tabla 'Ayuda_Tecnica' en la conexión
  * 'Obras' (SQL Server) con clave primaria string 'expediente_id'.
  * Se relaciona con Departamentos, DatosDeInicioDeObras y TablaDeMunicipio.
  */
@@ -32,7 +34,27 @@ class AyudaTecnica extends Model
         'SubvencionEconomicaR',
         'SubvencionEconomicaD',
         'codigo_municipio',
+        'archivo_peticion',
+        'tipo_documental_peticion',
+        'id_peticion_firma',
+        'fecha_solicitud_firma',
     ];
+
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'fecha_solicitud_firma' => 'datetime',
+    ];
+
+    /**
+     * SQL Server interpreta este formato con independencia de la configuración
+     * regional del servidor (las fechas con guiones fallan con idioma español).
+     */
+    public function getDateFormat(): string
+    {
+        return 'Ymd H:i:s.v';
+    }
     /** Al crear, copia plan, número de obra, subreferencia y año desde la obra asociada. */
     protected static function booted()
     {

@@ -53,6 +53,7 @@ class NormativaPpac extends Model
         'fecha_documentacionA_asiguiente',
         'fecha_proyectoA_siguiente',
         'dias_prorroga_max_porcentaje',
+        'aplicacion_presupuestaria',
         'observaciones',
     ];
 
@@ -182,7 +183,7 @@ class NormativaPpac extends Model
                     continue;
                 }
 
-                $destino = $existente ?? new self();
+                $destino = $existente ?? new self;
                 $destino->forceFill($datos + ['Codigo_Plan' => $codigo]);
                 $destino->Codigo_Plan = $codigo;
                 $destino->save();

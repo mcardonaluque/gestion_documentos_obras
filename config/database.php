@@ -23,12 +23,40 @@ $sqlsrvOptions = static function (string $prefix): array {
     // defined while caching, so we force integer key 17 to avoid invalid value "1".
     // If 17 maps to ATTR_STRINGIFY_FETCHES, value 0 is also safe.
     $timeoutOption = defined('PDO::SQLSRV_ATTR_QUERY_TIMEOUT')
-        ? \PDO::SQLSRV_ATTR_QUERY_TIMEOUT
+        ? PDO::SQLSRV_ATTR_QUERY_TIMEOUT
         : 17;
 
     $options[$timeoutOption] = (int) env("DB_{$prefix}_QUERY_TIMEOUT", 30);
 
     return $options;
+};
+
+/**
+ * Obtiene las credenciales SQL Server según el modo de autenticación configurado.
+ *
+ * En modo Windows se omiten usuario y contraseña para que ODBC utilice
+ * la identidad del proceso PHP. En modo SQL se cargan desde el entorno.
+ *
+ * @return array{username: ?string, password: ?string}
+ */
+$sqlsrvCredentials = static function (string $prefix): array {
+    $authenticationMode = strtolower((string) env("DB_{$prefix}_AUTH_MODE", 'windows'));
+
+    if ($authenticationMode === 'windows') {
+        return [
+            'username' => null,
+            'password' => null,
+        ];
+    }
+
+    if ($authenticationMode !== 'sql') {
+        throw new InvalidArgumentException("Modo de autenticación SQL Server no válido para DB_{$prefix}_AUTH_MODE.");
+    }
+
+    return [
+        'username' => env("DB_USERNAME_{$prefix}"),
+        'password' => env("DB_PASSWORD_{$prefix}"),
+    ];
 };
 
 return [
@@ -88,7 +116,7 @@ return [
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
-            ]) : []
+            ]) : [],
         ],
 
         'mariadb' => [
@@ -126,15 +154,15 @@ return [
             'sslmode' => 'prefer',
         ],
 
+        // Las credenciales SQL Server se obtienen exclusivamente del entorno y no se versionan.
         'Obras' => [
             'driver' => 'sqlsrv',
             'url' => env('DB_URL'),
             'host' => env('DB_HOST_OB', 'NAYADE.DIPUTACION.LOCAL'),
             'port' => env('DB_PORT_OB', '1433'),
-            'database' => env('DB_DATABASE_OB', 'Obras_test'),
-            'username' => env('DB_USERNAME_OB', 'usuplanesprov'),
-            'password' => env('DB_PASSWORD_OB', 'Marsupial.314'),
-            'schema' =>'Obras_test',
+            'database' => env('DB_DATABASE_OB', 'Obras'),
+            ...$sqlsrvCredentials('OB'),
+            'schema' => 'Obras_test',
             'charset' => env('DB_CHARSET', 'utf8'),
             'prefix' => '',
             'prefix_indexes' => true,
@@ -149,16 +177,14 @@ return [
             'host' => env('DB_HOST_TB', 'NAYADE.DIPUTACION.LOCAL'),
             'port' => env('DB_PORT_TB', '1433'),
             'database' => env('DB_DATABASE_TB', 'Tablas_test2'),
-            'username' => env('DB_USERNAME_TB', 'usuplanesprov'),
-              'password' => env('DB_PASSWORD_TB', 'Marsupial.314'),
-              'schema' =>'Tablas_test2',
-              'charset' => env('DB_CHARSET', 'utf8'),
-              'prefix' => '',
-              'prefix_indexes' => true,
-              'encrypt' => env('DB_ENCRYPT_TB', 'yes'),
-             'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE_TB', 'false'),
-               'options' => $sqlsrvOptions('TB'),
-
+            ...$sqlsrvCredentials('TB'),
+            'schema' => 'Tablas_test2',
+            'charset' => env('DB_CHARSET', 'utf8'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'encrypt' => env('DB_ENCRYPT_TB', 'yes'),
+            'trust_server_certificate' => env('DB_TRUST_SERVER_CERTIFICATE_TB', 'false'),
+            'options' => $sqlsrvOptions('TB'),
 
         ],
 

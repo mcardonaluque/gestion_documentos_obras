@@ -4,23 +4,21 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\NormativaPpacs;
 
-use App\Filament\Resources\NormativaPpacs\Pages;
 use App\Models\NormativaPpac;
 use App\Models\Planes;
-use Filament\Forms\Components\Select;
-use Filament\Schemas\Components\Utilities\Get;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DateTimePicker;
-use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
-use Filament\Schemas\Components\Section;
-use Illuminate\Validation\Rule;
 
 /**
  * Recurso Filament para la normativa PPAC de planes de obras.
@@ -36,9 +34,9 @@ class NormativaPpacResource extends Resource
 
     protected static bool $isScopedToTenant = false;
 
-    protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-document-text';
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-document-text';
 
-    protected static string | \UnitEnum | null $navigationGroup = 'Administracion de prorrogas';
+    protected static string|\UnitEnum|null $navigationGroup = 'Administracion de prorrogas';
 
     protected static ?int $navigationSort = 1;
 
@@ -72,7 +70,7 @@ class NormativaPpacResource extends Resource
                         ->orderBy('codigo_plan')
                         ->get(['codigo_plan', 'denominacion_plan'])
                         ->mapWithKeys(fn (Planes $plan): array => [
-                            trim((string) $plan->codigo_plan) => trim((string) $plan->codigo_plan) . ' - ' . trim((string) $plan->denominacion_plan),
+                            trim((string) $plan->codigo_plan) => trim((string) $plan->codigo_plan).' - '.trim((string) $plan->denominacion_plan),
                         ])
                         ->all())
                     ->searchable()
@@ -160,8 +158,8 @@ class NormativaPpacResource extends Resource
                     ->nullable()
                     ->default(fn () => now()->startOfDay()),
                 DateTimePicker::make('fecha_limite_justificacion')
-                            ->required()
-                            ->default(fn () => now()->startOfDay()),
+                    ->required()
+                    ->default(fn () => now()->startOfDay()),
                 TextInput::make('dias_prorroga_max_porcentaje')
                     ->label('% maximo de ampliacion')
                     ->default(50)
@@ -207,7 +205,11 @@ class NormativaPpacResource extends Resource
 
                     ]),
 
-
+                TextInput::make('aplicacion_presupuestaria')
+                    ->label('Aplicación presupuestaria')
+                    ->maxLength(255)
+                    ->nullable()
+                    ->columnSpan(2),
                 Textarea::make('observaciones')
                     ->columnSpanFull(),
             ]);

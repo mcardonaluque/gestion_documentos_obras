@@ -2,42 +2,41 @@
 
 namespace App\Filament\Obras\Resources\Proyectos;
 
-use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
-use App\Filament\Support\DateFieldRules;
-use Filament\Forms\Components\DateTimePicker;
-use Filament\Forms\Components\Select;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Columns\IconColumn;
-use Filament\Actions\EditAction;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
 use App\Filament\Obras\Resources\Concerns\HasAssignedExpedienteVisibility;
-use App\Filament\Obras\Resources\Proyectos\Pages\ListProyectos;
 use App\Filament\Obras\Resources\Proyectos\Pages\CreateProyecto;
 use App\Filament\Obras\Resources\Proyectos\Pages\EditProyecto;
+use App\Filament\Obras\Resources\Proyectos\Pages\ListProyectos;
+use App\Filament\Support\DateFieldRules;
 use App\Models\DatosDeInicioDeObras;
 use App\Models\Expediente;
 use App\Models\PorcentajesProyectos;
 use App\Models\Proyecto;
-use Filament\Forms;
-
-use Filament\Schemas\Schema;
+use Closure;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section as ComponentsSection;
+use Filament\Schemas\Schema;
 use Filament\Tables;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Closure;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Recurso Filament para gestionar los proyectos de obras.
  *
- * Gestiona el modelo {@see \App\Models\Proyecto} con clave compuesta
+ * Gestiona el modelo {@see Proyecto} con clave compuesta
  * (municipio, año, número de proyecto). Usa el trait
  * {@see HasAssignedExpedienteVisibility} y concentra la lógica financiera
  * del proyecto: cálculo/validación de importes (gastos generales, beneficio
@@ -50,9 +49,11 @@ class ProyectoResource extends Resource
     use HasAssignedExpedienteVisibility;
 
     protected static ?string $model = Proyecto::class;
+
     protected static array $formaEjecucionCache = [];
 
     protected static ?string $modelLabel = 'Proyecto';
+
     protected static ?string $pluralModelLabel = 'Proyectos';
     // protected static ?string $tenantOwnershipRelationshipName = 'team';
     /**protected static ?int $navigationSort = 2;
@@ -70,75 +71,105 @@ class ProyectoResource extends Resource
         $añoActual = now()->year;
 
         $añoAnterior2 = now()->subYears(10)->year;
+
         return parent::getEloquentQuery()
-        ->select('Proyectos.*') // Selecciona todas las columnas de la tabla "obras"
-            //->leftJoin('DatosInicioDeObras', 'DatosInicioDeObras.Expediente', '=', 'Datos_Ejecucion_Obras.Expediente') // Join con la tabla "municipios"
-            //->addSelect(trim('TablaDeMunicipios.nombre_municipio'))
+            ->select('Proyectos.*') // Selecciona todas las columnas de la tabla "obras"
+            // ->leftJoin('DatosInicioDeObras', 'DatosInicioDeObras.Expediente', '=', 'Datos_Ejecucion_Obras.Expediente') // Join con la tabla "municipios"
+            // ->addSelect(trim('TablaDeMunicipios.nombre_municipio'))
            // ->WhereNotNull('carretera');  //->with('municipios');
-           ->where('Proyectos.AO_PROYECTO', '>=', $añoAnterior2)
-           ->where('Proyectos.AO_PROYECTO', '<=', $añoActual)
-           ->orderByDesc('Proyectos.AO_PROYECTO');
-            //->where('codigo_municipio','=', )
+            ->where('Proyectos.AO_PROYECTO', '>=', $añoAnterior2)
+            ->where('Proyectos.AO_PROYECTO', '<=', $añoActual)
+            ->orderByDesc('Proyectos.AO_PROYECTO');
+        // ->where('codigo_municipio','=', )
 
     }
+
     /**
      * Define el formulario del proyecto con recálculo reactivo de importes.
      */
     public static function form(Schema $schema): Schema
     {
         return $schema
-        ->columns(7)
+            ->columns(7)
             ->components([
 
                 ComponentsSection::make('Datos de Obra')
-                ->columnSpanFull()
-                ->columns(7)
-                ->schema([
-                    TextInput::make('expediente_id')
-                    ->label('Número de expediente')
-                    ->default(fn (?Proyecto $record) => $record?->expediente_id)
-                    ->afterStateHydrated(function (TextInput $component, mixed $state, ?Proyecto $record): void {
-                        $component->state(self::normalizeExpedienteId($state) ?? $record?->expediente_id);
-                    })
-                    ->disabled()
-                    ->dehydrated(),
-                    Select::make('CODIGO_MUNICIPIO')
-                    ->relationship('municipio', 'nombre_municipio')
-                        ->label('Municipio')
-                        ->disabled()
-                        ->dehydrated()
-                        ->required(),
-                    TextInput::make('AO_PROYECTO')
-                    ->label('Año del proyecto')
-                        ->disabled()
-                        ->dehydrated()
-                        ->required(),
-                    TextInput::make('NUMERO_PROYECTO')
-                        ->label('Número del proyecto')
-                        ->required(),
-                    Placeholder::make('referencia_completa')
-                        ->label('Plan-Obra-Subref-Año ejecución')
-                        ->content(function (callable $get): string {
-                            $plan = trim((string) ($get('Codigo_Plan') ?? '-'));
-                            $obra = trim((string) ($get('referencia') ?? '-'));
-                            $subreferencia = trim((string) ($get('subreferencia') ?? '-'));
-                            $aoEjecucion = trim((string) ($get('ao_ejecucion') ?? '-'));
+                    ->columnSpanFull()
+                    ->columns(7)
+                    ->schema([
+                        // Alta: se elige la obra (DatosInicioDeObras) y se autocompleta el resto.
+                        Select::make('expediente_id')
+                            ->label('Número de expediente')
+                            ->visibleOn('create')
+                            ->required()
+                            ->searchable()
+                            ->getSearchResultsUsing(fn (string $search): array => DatosDeInicioDeObras::query()
+                                ->where('expediente_id', 'like', '%'.$search.'%')
+                                ->whereDoesntHave('proyectos')
+                                ->orderByDesc('ao_ejecucion')
+                                ->limit(50)
+                                ->pluck('expediente_id', 'expediente_id')
+                                ->all())
+                            ->getOptionLabelUsing(fn (?string $value): ?string => $value)
+                            ->live()
+                            ->afterStateUpdated(function (?string $state, callable $set): void {
+                                foreach (self::datosObraParaFormulario($state) as $campo => $valor) {
+                                    $set($campo, $valor);
+                                }
+                            }),
+                        // Edición: el expediente ya no se cambia.
+                        TextInput::make('expediente_id')
+                            ->label('Número de expediente')
+                            ->visibleOn('edit')
+                            ->default(fn (?Proyecto $record) => $record?->expediente_id)
+                            ->afterStateHydrated(function (TextInput $component, mixed $state, ?Proyecto $record): void {
+                                $component->state(self::normalizeExpedienteId($state) ?? $record?->expediente_id);
+                            })
+                            ->disabled()
+                            ->dehydrated(),
+                        Select::make('CODIGO_MUNICIPIO')
+                            ->relationship('municipio', 'nombre_municipio')
+                            ->label('Municipio')
+                            ->disabled()
+                            ->dehydrated()
+                            ->required(),
+                        TextInput::make('AO_PROYECTO')
+                            ->label('Año del proyecto')
+                            ->disabled()
+                            ->dehydrated()
+                            ->required(),
+                        TextInput::make('NUMERO_PROYECTO')
+                            ->label('Número del proyecto')
+                            ->required(),
+                        // Datos de la obra rescatados de DatosInicioDeObras; se graban en Proyectos.
+                        Hidden::make('Codigo_Plan'),
+                        Hidden::make('referencia'),
+                        Hidden::make('subreferencia'),
+                        Hidden::make('ao_ejecucion'),
+                        Hidden::make('team_id'),
+                        Placeholder::make('referencia_completa')
+                            ->label('Plan-Obra-Subref-Año ejecución')
+                            ->content(function (callable $get): string {
+                                $plan = trim((string) ($get('Codigo_Plan') ?? '-'));
+                                $obra = trim((string) ($get('referencia') ?? '-'));
+                                $subreferencia = trim((string) ($get('subreferencia') ?? '-'));
+                                $aoEjecucion = trim((string) ($get('ao_ejecucion') ?? '-'));
 
-                            $plan = $plan === '' ? '-' : $plan;
-                            $obra = $obra === '' ? '-' : $obra;
-                            $subreferencia = $subreferencia === '' ? '-' : $subreferencia;
-                            $aoEjecucion = $aoEjecucion === '' ? '-' : $aoEjecucion;
+                                $plan = $plan === '' ? '-' : $plan;
+                                $obra = $obra === '' ? '-' : $obra;
+                                $subreferencia = $subreferencia === '' ? '-' : $subreferencia;
+                                $aoEjecucion = $aoEjecucion === '' ? '-' : $aoEjecucion;
 
-                            return "{$plan}-{$obra}-{$subreferencia}-{$aoEjecucion}";
-                        }),
-                    TextInput::make('carretera')
-                    ->label('Carretera')
-                    ->maxLength(30),
-                    Select::make('Servicio_Gestor')
-                        ->relationship('ServicioGestor', 'DENOMINACION')
-                        ->label('Servicio Gestor')
-                        ->disabled(),
-                ]),
+                                return "{$plan}-{$obra}-{$subreferencia}-{$aoEjecucion}";
+                            }),
+                        TextInput::make('carretera')
+                            ->label('Carretera')
+                            ->maxLength(30),
+                        Select::make('Servicio_Gestor')
+                            ->relationship('ServicioGestor', 'DENOMINACION')
+                            ->label('Servicio Gestor')
+                            ->disabled(),
+                    ]),
                 ComponentsSection::make('Datos del Proyecto')
                     ->columnSpanFull()
                     ->columns(7)
@@ -175,7 +206,7 @@ class ProyectoResource extends Resource
                     ->default('m'),
                 TextInput::make('nro_ejemplares')
                     ->numeric(),
-               /* TextInput::make('grupo')
+                /* TextInput::make('grupo')
                     ->maxLength(2),
                 TextInput::make('subgrupo')
                     ->maxLength(18),
@@ -195,104 +226,104 @@ class ProyectoResource extends Resource
                     ->columnSpanFull()
                     ->columns(7)
                     ->schema([
-                TextInput::make('importe_proyecto')
-                    ->numeric()
-                    ->live(onBlur: true)
-                    ->afterStateUpdated(function (callable $get, callable $set): void {
-                        self::recalculateFromFormState($get, $set);
-                    }),
-                TextInput::make('presu_gral_ejecucion_material')
-                    ->numeric(),
-                TextInput::make('importe_gastos_generales')
-                    ->numeric(),
-                TextInput::make('importe_beneficio_industriales')
-                    ->numeric(),
-                TextInput::make('importe_control_calidad')
-                    ->numeric(),
-                TextInput::make('iva')
-                    ->numeric(),
-                TextInput::make('subcontrata')
-                    ->numeric()
-                    ->live(onBlur: true)
-                    ->afterStateUpdated(function (callable $get, callable $set): void {
-                        self::recalculateFromFormState($get, $set);
-                    }),
-                TextInput::make('honorarios_dir')
-                    ->numeric()
-                    ->live(onBlur: true)
-                    ->afterStateUpdated(function (callable $get, callable $set): void {
-                        self::recalculateFromFormState($get, $set);
-                    }),
-                Toggle::make('HD_ExcluidoIVA')
-                    ->required()
-                    ->live()
-                    ->afterStateUpdated(function (callable $get, callable $set): void {
-                        self::recalculateFromFormState($get, $set);
-                    }),
-                TextInput::make('honorarios_red')
-                    ->numeric()
-                    ->live(onBlur: true)
-                    ->afterStateUpdated(function (callable $get, callable $set): void {
-                        self::recalculateFromFormState($get, $set);
-                    }),
-                Toggle::make('HR_ExcluidoIVA')
-                    ->required()
-                    ->live()
-                    ->afterStateUpdated(function (callable $get, callable $set): void {
-                        self::recalculateFromFormState($get, $set);
-                    }),
-                TextInput::make('importePlanSyS')
-                    ->numeric(),
-                TextInput::make('por_gastos_generales')
-                    ->numeric()
-                    ->live(onBlur: true)
-                    ->afterStateUpdated(function (callable $get, callable $set): void {
-                        self::recalculateFromFormState($get, $set);
-                    }),
+                        TextInput::make('importe_proyecto')
+                            ->numeric()
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(function (callable $get, callable $set): void {
+                                self::recalculateFromFormState($get, $set);
+                            }),
+                        TextInput::make('presu_gral_ejecucion_material')
+                            ->numeric(),
+                        TextInput::make('importe_gastos_generales')
+                            ->numeric(),
+                        TextInput::make('importe_beneficio_industriales')
+                            ->numeric(),
+                        TextInput::make('importe_control_calidad')
+                            ->numeric(),
+                        TextInput::make('iva')
+                            ->numeric(),
+                        TextInput::make('subcontrata')
+                            ->numeric()
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(function (callable $get, callable $set): void {
+                                self::recalculateFromFormState($get, $set);
+                            }),
+                        TextInput::make('honorarios_dir')
+                            ->numeric()
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(function (callable $get, callable $set): void {
+                                self::recalculateFromFormState($get, $set);
+                            }),
+                        Toggle::make('HD_ExcluidoIVA')
+                            ->required()
+                            ->live()
+                            ->afterStateUpdated(function (callable $get, callable $set): void {
+                                self::recalculateFromFormState($get, $set);
+                            }),
+                        TextInput::make('honorarios_red')
+                            ->numeric()
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(function (callable $get, callable $set): void {
+                                self::recalculateFromFormState($get, $set);
+                            }),
+                        Toggle::make('HR_ExcluidoIVA')
+                            ->required()
+                            ->live()
+                            ->afterStateUpdated(function (callable $get, callable $set): void {
+                                self::recalculateFromFormState($get, $set);
+                            }),
+                        TextInput::make('importePlanSyS')
+                            ->numeric(),
+                        TextInput::make('por_gastos_generales')
+                            ->numeric()
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(function (callable $get, callable $set): void {
+                                self::recalculateFromFormState($get, $set);
+                            }),
 
-                TextInput::make('por_beneficio_industriales')
-                    ->numeric()
-                    ->live(onBlur: true)
-                    ->afterStateUpdated(function (callable $get, callable $set): void {
-                        self::recalculateFromFormState($get, $set);
-                    }),
+                        TextInput::make('por_beneficio_industriales')
+                            ->numeric()
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(function (callable $get, callable $set): void {
+                                self::recalculateFromFormState($get, $set);
+                            }),
 
-                TextInput::make('por_control_calidad')
-                    ->numeric()
-                    ->live(onBlur: true)
-                    ->afterStateUpdated(function (callable $get, callable $set): void {
-                        self::recalculateFromFormState($get, $set);
-                    }),
+                        TextInput::make('por_control_calidad')
+                            ->numeric()
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(function (callable $get, callable $set): void {
+                                self::recalculateFromFormState($get, $set);
+                            }),
 
-                TextInput::make('por_iva')
-                    ->numeric()
-                    ->live(onBlur: true)
-                    ->afterStateUpdated(function (callable $get, callable $set): void {
-                        self::recalculateFromFormState($get, $set);
-                    }),
+                        TextInput::make('por_iva')
+                            ->numeric()
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(function (callable $get, callable $set): void {
+                                self::recalculateFromFormState($get, $set);
+                            }),
 
-                TextInput::make('por_subcontrata')
-                    ->numeric()
-                    ->live(onBlur: true)
-                    ->afterStateUpdated(function (callable $get, callable $set): void {
-                        self::recalculateFromFormState($get, $set);
-                    }),
+                        TextInput::make('por_subcontrata')
+                            ->numeric()
+                            ->live(onBlur: true)
+                            ->afterStateUpdated(function (callable $get, callable $set): void {
+                                self::recalculateFromFormState($get, $set);
+                            }),
 
-                Toggle::make('ajuste_importes')
-                    ->label('Ajuste manual de importes')
-                    ->dehydrated(false)
-                    ->default(false)
-                    ->live()
-                    ->afterStateUpdated(function (callable $get, callable $set): void {
-                        self::recalculateFromFormState($get, $set);
-                    }),
+                        Toggle::make('ajuste_importes')
+                            ->label('Ajuste manual de importes')
+                            ->dehydrated(false)
+                            ->default(false)
+                            ->live()
+                            ->afterStateUpdated(function (callable $get, callable $set): void {
+                                self::recalculateFromFormState($get, $set);
+                            }),
 
                     ]),
-                 ComponentsSection::make('Fechas del Proyecto')
+                ComponentsSection::make('Fechas del Proyecto')
                     ->columnSpanFull()
                     ->columns(7)
                     ->schema([
-                        DateFieldRules::apply(DateTimePicker  ::make('fecha_entrega_proyecto')),
+                        DateFieldRules::apply(DateTimePicker::make('fecha_entrega_proyecto')),
                         DateFieldRules::apply(DateTimePicker::make('fecha_recepcion_proyecto')),
                         DateFieldRules::apply(DateTimePicker::make('fecha_remision_ayto')),
                         DateFieldRules::apply(DateTimePicker::make('fecha_aprobacion_ayto')),
@@ -316,7 +347,7 @@ class ProyectoResource extends Resource
                     ->maxLength(1000),
                 TextInput::make('estado_proyecto')
                     ->maxLength(50),
-               Select::make('Requiere_PlanSyS')
+                Select::make('Requiere_PlanSyS')
                     ->options([
                         '1' => 'SI',
                         '0' => 'NO',
@@ -353,7 +384,7 @@ class ProyectoResource extends Resource
                     ->label('Organismo Dirección'),
 
                 TextInput::make('director_tecnico')
-                   ->required(),
+                    ->required(),
                 Select::make('servicio_direccion')
                     ->relationship('servicioDir', 'DENOMINACION')
                     ->label('Servicio Dirección'),
@@ -376,7 +407,7 @@ class ProyectoResource extends Resource
                     ->numeric()
                     ->label('Municipio')
                     ->sortable()
-                   ->searchable(),
+                    ->searchable(),
                 TextColumn::make('AO_PROYECTO')
                     ->label('Año')
                     ->numeric()
@@ -387,7 +418,7 @@ class ProyectoResource extends Resource
                     ->numeric()
                     ->sortable(),
                 TextColumn::make('servicioGestor.DENOMINACION')
-                ->label('Servicio Gestor')
+                    ->label('Servicio Gestor')
                     ->searchable()
                     ->numeric()
                     ->sortable(),
@@ -395,16 +426,17 @@ class ProyectoResource extends Resource
                     ->boolean(),
                 TextColumn::make('den_proyecto')
                     ->label('Denominación del proyecto')
-                    ->tooltip(function ( TextColumn $column): ?string {
+                    ->tooltip(function (TextColumn $column): ?string {
                         $state = $column->getState(); // Obtiene el texto completo
                         if (strlen($state) <= 50) {
                             return null; // No muestra tooltip si el texto no está truncado
                         }
+
                         return $state;
-                        })
+                    })
                     ->searchable()
                     ->sortable(),
-                //Tables\Columns\TextColumn::make('importe_proyecto_Pts')
+                // Tables\Columns\TextColumn::make('importe_proyecto_Pts')
                 //    ->numeric()
                 //    ->sortable(),
                 TextColumn::make('organismoRed.denominacion')
@@ -466,27 +498,27 @@ class ProyectoResource extends Resource
                 TextColumn::make('formula4')
                     ->numeric()
                     ->sortable(),
-               // Tables\Columns\TextColumn::make('presu_gral_ejecucion_material_Pts')
-               //     ->numeric()
-               //     ->sortable(),
+                // Tables\Columns\TextColumn::make('presu_gral_ejecucion_material_Pts')
+                //     ->numeric()
+                //     ->sortable(),
                 TextColumn::make('por_gastos_generales')
                     ->numeric()
                     ->sortable(),
-               // Tables\Columns\TextColumn::make('importe_gastos_generales_Pts')
-               //     ->numeric()
-               //     ->sortable(),
+                // Tables\Columns\TextColumn::make('importe_gastos_generales_Pts')
+                //     ->numeric()
+                //     ->sortable(),
                 TextColumn::make('por_beneficio_industriales')
                     ->numeric()
                     ->sortable(),
-                //Tables\Columns\TextColumn::make('importe_beneficio_industriales_Pts')
+                // Tables\Columns\TextColumn::make('importe_beneficio_industriales_Pts')
                 //    ->numeric()
                 //    ->sortable(),
                 TextColumn::make('por_control_calidad')
                     ->numeric()
                     ->sortable(),
-               // Tables\Columns\TextColumn::make('importe_control_calidad_Pts')
-               //     ->numeric()
-               //     ->sortable(),
+                // Tables\Columns\TextColumn::make('importe_control_calidad_Pts')
+                //     ->numeric()
+                //     ->sortable(),
                 TextColumn::make('por_iva')
                     ->numeric()
                     ->sortable(),
@@ -496,21 +528,21 @@ class ProyectoResource extends Resource
                 TextColumn::make('por_subcontrata')
                     ->numeric()
                     ->sortable(),
-                //Tables\Columns\TextColumn::make('subcontrata_Pts')
+                // Tables\Columns\TextColumn::make('subcontrata_Pts')
                 //    ->numeric()
                 //    ->sortable(),
-                //Tables\Columns\TextColumn::make('honorarios_dir_Pts')
+                // Tables\Columns\TextColumn::make('honorarios_dir_Pts')
                 //    ->numeric()
                 //    ->sortable(),
-                //Tables\Columns\TextColumn::make('honorarios_red_Pts')
+                // Tables\Columns\TextColumn::make('honorarios_red_Pts')
                 //    ->numeric()
                 //    ->sortable(),
                 TextColumn::make('fecha_entrega_proyecto')
                     ->dateTime()
-                     ->searchable()
+                    ->searchable()
                     ->sortable(),
                 TextColumn::make('fecha_recepcion_proyecto')
-                     ->searchable()
+                    ->searchable()
                     ->dateTime()
                     ->sortable(),
                 TextColumn::make('fecha_remision_ayto')
@@ -600,17 +632,17 @@ class ProyectoResource extends Resource
                     ->sortable(),
                 IconColumn::make('Requiere_TramAmbiental')
                     ->boolean(),
-               // Tables\Columns\TextColumn::make('team.name')
-               //     ->numeric()
-               //     ->sortable(),
-               // Tables\Columns\TextColumn::make('created_at')
-               //     ->dateTime()
-               //     ->sortable()
-               //     ->toggleable(isToggledHiddenByDefault: true),
-               // Tables\Columns\TextColumn::make('updated_at')
-               //     ->dateTime()
-               //     ->sortable()
-               //     ->toggleable(isToggledHiddenByDefault: true),
+                // Tables\Columns\TextColumn::make('team.name')
+                //     ->numeric()
+                //     ->sortable(),
+                // Tables\Columns\TextColumn::make('created_at')
+                //     ->dateTime()
+                //     ->sortable()
+                //     ->toggleable(isToggledHiddenByDefault: true),
+                // Tables\Columns\TextColumn::make('updated_at')
+                //     ->dateTime()
+                //     ->sortable()
+                //     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('Codigo_Plan')
                     ->searchable(),
                 TextColumn::make('referencia')
@@ -652,7 +684,7 @@ class ProyectoResource extends Resource
                     ->indicateUsing(function (array $data): ?string {
                         $value = trim((string) ($data['expediente_id'] ?? ''));
 
-                        return $value !== '' ? 'Expediente: ' . $value : null;
+                        return $value !== '' ? 'Expediente: '.$value : null;
                     }),
                 Tables\Filters\SelectFilter::make('AO_PROYECTO')
                     ->label('Año')
@@ -680,7 +712,7 @@ class ProyectoResource extends Resource
                         ->whereNotNull('Servicio_redactor')
                         ->distinct()
                         ->orderByDesc('Servicio_redactor')
-                        ->pluck('ServicioRed.DENOMINACION', 'Proyectos.Servicio_redactor'   )
+                        ->pluck('ServicioRed.DENOMINACION', 'Proyectos.Servicio_redactor')
                         ->all())
                     ->searchable(),
             ])
@@ -741,7 +773,7 @@ class ProyectoResource extends Resource
      * Resuelve el registro desde la URL usando la clave compuesta
      * (municipio, año, número de proyecto).
      */
-    public static function resolveRecordRouteBinding(int | string $key, ?Closure $modifyQuery = null): ?Model
+    public static function resolveRecordRouteBinding(int|string $key, ?Closure $modifyQuery = null): ?Model
     {
         $parsedKey = static::parseRouteRecordKey((string) $key);
 
@@ -765,7 +797,7 @@ class ProyectoResource extends Resource
     {
         return [
             //
-           // FasesRelationManager::class,
+            // FasesRelationManager::class,
         ];
     }
 
@@ -891,8 +923,8 @@ class ProyectoResource extends Resource
             if ($sumPorcentajes > 100.0) {
                 throw ValidationException::withMessages(
                     [
-                    'por_subcontrata' => 'La suma de porcentajes (GG + BI + CC + IVA + Subcontrata/2) no puede superar 100.',
-                ]);
+                        'por_subcontrata' => 'La suma de porcentajes (GG + BI + CC + IVA + Subcontrata/2) no puede superar 100.',
+                    ]);
             }
 
             if (($formaEjecucion === null || $formaEjecucion === '') && self::toFloat($data['importe_proyecto'] ?? 0) > 0) {
@@ -1144,5 +1176,47 @@ class ProyectoResource extends Resource
         }
 
         return (string) $value;
+    }
+
+    /**
+     * Rescata de DatosInicioDeObras los datos de la obra para autocompletar
+     * (y grabar) el formulario del proyecto al elegir el expediente:
+     * municipio, año del proyecto, siguiente número de proyecto, plan,
+     * número de obra, subreferencia, año de ejecución y team.
+     *
+     * @return array<string, int|string|null>
+     */
+    public static function datosObraParaFormulario(?string $expedienteId): array
+    {
+        if (blank($expedienteId)) {
+            return [];
+        }
+
+        $obra = DatosDeInicioDeObras::query()
+            ->where('expediente_id', $expedienteId)
+            ->first();
+
+        if (! $obra instanceof DatosDeInicioDeObras) {
+            return [];
+        }
+
+        // Siguiente número de proyecto del municipio y año (mismo criterio que CreateProyecto::mount()).
+        $siguienteNumero = (int) (Proyecto::query()
+            ->where('CODIGO_MUNICIPIO', $obra->municipio)
+            ->where('ao_ejecucion', $obra->ao_ejecucion)
+            ->max('NUMERO_PROYECTO') ?? 0) + 1;
+
+        return [
+            'CODIGO_MUNICIPIO' => $obra->municipio,
+            'AO_PROYECTO' => $obra->ao_ejecucion,
+            'NUMERO_PROYECTO' => $siguienteNumero,
+            'Codigo_Plan' => trim((string) $obra->Codigo_Plan),
+            'referencia' => $obra->numero_obra,
+            'subreferencia' => $obra->subreferencia,
+            'ao_ejecucion' => $obra->ao_ejecucion,
+            'team_id' => $obra->team_id,
+            'den_proyecto' => $obra->nombre_obra1,
+            'carretera' => $obra->carretera,
+        ];
     }
 }

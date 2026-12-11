@@ -1,0 +1,5 @@
+- El código debe ser compatible con PHPInsights:
+- Evitar métodos demasiado largos.
+- Evitar múltiples returns innecesarios.
+- Reducir complejidad ciclomática.
+- Aplicar SRP (Single Responsibility).

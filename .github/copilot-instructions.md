@@ -57,3 +57,8 @@ Laravel 11, PHP 8.3, Filament y SQL Server.
 - Extraer a Services / Actions / DTOs / Repositories cuando aplique.
 - Usar Inyección de Dependencias.
 - Evitar helpers globales salvo justificación.
+- Framework: Laravel 12
+- Admin: FilamentPHP 4.6
+- Base de datos: Sql Server
+- Análisis: PHPStan + Larastan (nivel alto), PHPInsights
+- Estilo: PSR-12, Laravel Pint

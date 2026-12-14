@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
@@ -14,9 +16,10 @@ class DatabaseSeeder extends Seeder
         // User::factory(10)->create();
 
         $this->call([
+            ExpedientesTableSeeder::class,
             DocumentosExpedientesSeeder::class,
-            \Database\Seeders\DateValidationRuleSeeder::class,
-                \Database\Seeders\FechaHitoCatalogoSeeder::class,
+            DateValidationRuleSeeder::class,
+            FechaHitoCatalogoSeeder::class,
             CatalogoFuncionesComunesSeeder::class,
             CatalogoFuncionesEspecificasSeeder::class,
             CatalogoDuracionProcedimientoSeeder::class,

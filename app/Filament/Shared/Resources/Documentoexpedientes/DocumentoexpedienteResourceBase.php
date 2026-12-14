@@ -1,10 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Filament\Shared\Resources\Documentoexpedientes;
 
 use App\Filament\Widgets\DocumentoPdfViewerWidget;
 use App\Models\DocumentoExpediente;
 use App\Models\DocumentoGenerico;
+use App\Models\Expediente;
 use App\Models\Planes;
 use App\Models\Subsanacion;
 use App\Models\TablaDeMunicipio;
@@ -77,6 +80,106 @@ abstract class DocumentoexpedienteResourceBase extends Resource
             ->all();
     }
 
+    /**
+     * Busca expedientes disponibles para el selector del documento.
+     *
+     * Cuando el panel utiliza tenancy, limita siempre los resultados al
+     * municipio activo.
+     *
+     * @return array<string, string>
+     */
+    public static function expedienteOptions(string $search = ''): array
+    {
+        $query = Expediente::query()
+            ->when(
+                filled(Filament::getTenant()?->getKey()),
+                fn (Builder $query): Builder => $query->where('team_id', Filament::getTenant()?->getKey()),
+            )
+            ->when(filled($search), function (Builder $query) use ($search): Builder {
+                $search = trim($search);
+
+                return $query->where(function (Builder $query) use ($search): void {
+                    $query
+                        ->where('expediente_id', 'like', '%'.$search.'%')
+                        ->orWhere('nombre_obra', 'like', '%'.$search.'%')
+                        ->orWhere('Codigo_Plan', 'like', '%'.$search.'%');
+                });
+            })
+            ->orderByDesc('ao_ejecucion')
+            ->orderBy('expediente_id')
+            ->limit(100);
+
+        return $query
+            ->pluck('nombre_obra', 'expediente_id')
+            ->mapWithKeys(fn (mixed $nombreObra, string|int $expedienteId): array => [
+                (string) $expedienteId => self::expedienteLabel(
+                    (string) $expedienteId,
+                    (string) $nombreObra,
+                ),
+            ])
+            ->all();
+    }
+
+    /**
+     * Devuelve la etiqueta del expediente seleccionado sin ampliar su tenant.
+     */
+    public static function selectedExpedienteLabel(string $expedienteId): ?string
+    {
+        return self::expedienteOptions($expedienteId)[$expedienteId] ?? null;
+    }
+
+    /** Construye la etiqueta legible mostrada en el selector de expedientes. */
+    private static function expedienteLabel(string $expedienteId, string $nombreObra): string
+    {
+        $nombre = trim($nombreObra);
+
+        return $nombre !== ''
+            ? trim($expedienteId).' - '.$nombre
+            : trim($expedienteId);
+    }
+
+    /**
+     * Copia al formulario los metadatos del expediente elegido.
+     *
+     * Durante la hidratación inicial conserva los valores ya persistidos para
+     * que al editar un documento no se recalcule su número de secuencia.
+     */
+    private static function fillExpedienteDefaults(
+        ?string $expedienteId,
+        callable $set,
+        callable $get,
+        bool $preserveExisting = false,
+    ): void {
+        if (blank($expedienteId)) {
+            return;
+        }
+
+        $defaults = DocumentoExpediente::applyExpedienteDefaults([
+            'expediente_id' => $expedienteId,
+            'team_id' => $get('team_id'),
+            'Codigo_Plan' => $get('Codigo_Plan'),
+        ]);
+
+        $value = static function (string $key, callable $get, array $defaults, bool $preserveExisting): mixed {
+            $existing = $get($key);
+
+            return $preserveExisting && filled($existing) ? $existing : ($defaults[$key] ?? null);
+        };
+
+        $codigoPlan = (string) $value('Codigo_Plan', $get, $defaults, $preserveExisting);
+        $planNombre = filled($codigoPlan)
+            ? Planes::query()->where('codigo_plan', $codigoPlan)->value('denominacion_plan')
+            : null;
+
+        $set('Codigo_Plan', $value('Codigo_Plan', $get, $defaults, $preserveExisting));
+        $set('referencia', $value('referencia', $get, $defaults, $preserveExisting));
+        $set('subreferencia', $value('subreferencia', $get, $defaults, $preserveExisting));
+        $set('ao_ejecucion', $value('ao_ejecucion', $get, $defaults, $preserveExisting));
+        $set('nsecuencia', $value('nsecuencia', $get, $defaults, $preserveExisting));
+        $set('team_id', $value('team_id', $get, $defaults, $preserveExisting));
+        $set('plan_nombre', $planNombre);
+    }
+
     /** Formulario del documento: al elegir expediente autocompleta plan, referencia y secuencia. */
     public static function form(Schema $schema): Schema
     {
@@ -87,56 +190,25 @@ abstract class DocumentoexpedienteResourceBase extends Resource
             ->components([
                 Select::make('expediente_id')
                     ->label('Expediente')
-                    ->relationship('expedientes', 'expediente_id')
+                    ->options(fn (): array => self::expedienteOptions())
                     ->searchable()
                     ->preload()
+                    ->getSearchResultsUsing(fn (string $search): array => self::expedienteOptions($search))
+                    ->getOptionLabelUsing(fn (?string $value): ?string => filled($value)
+                        ? self::selectedExpedienteLabel((string) $value)
+                        : null)
                     ->live()
                     ->default($initialExpedienteId)
-                    ->afterStateUpdated(function ($state, callable $set, callable $get): void {
-                        $defaults = DocumentoExpediente::applyExpedienteDefaults([
-                            'expediente_id' => $state,
-                            'team_id' => $get('team_id'),
-                        ]);
-
-                        $set('Codigo_Plan', $defaults['Codigo_Plan'] ?? null);
-                        $set('referencia', $defaults['referencia'] ?? null);
-                        $set('subreferencia', $defaults['subreferencia'] ?? null);
-                        $set('ao_ejecucion', $defaults['ao_ejecucion'] ?? null);
-                        $set('nsecuencia', $defaults['nsecuencia'] ?? null);
-
-                        $planNombre = null;
-                        if (! blank($defaults['Codigo_Plan'] ?? null)) {
-                            $planNombre = Planes::query()
-                                ->where('codigo_plan', $defaults['Codigo_Plan'])
-                                ->value('denominacion_plan');
-                        }
-                        $set('plan_nombre', $planNombre);
-
-                        if (! blank($defaults['team_id'] ?? null)) {
-                            $set('team_id', $defaults['team_id']);
-                        }
+                    ->afterStateUpdated(function (?string $state, callable $set, callable $get): void {
+                        self::fillExpedienteDefaults($state, $set, $get);
                     })
-                    ->afterStateHydrated(function ($state, callable $set, callable $get): void {
-                        if (blank($state)) {
-                            return;
-                        }
-
-                        $defaults = DocumentoExpediente::applyExpedienteDefaults([
-                            'expediente_id' => $state,
-                            'team_id' => $get('team_id'),
-                            'Codigo_Plan' => $get('Codigo_Plan'),
-                        ]);
-
-                        $set('Codigo_Plan', $defaults['Codigo_Plan'] ?? $get('Codigo_Plan'));
-
-                        $planNombre = null;
-                        if (! blank($defaults['Codigo_Plan'] ?? null)) {
-                            $planNombre = Planes::query()
-                                ->where('codigo_plan', $defaults['Codigo_Plan'])
-                                ->value('denominacion_plan');
-                        }
-
-                        $set('plan_nombre', $planNombre);
+                    ->afterStateHydrated(function (?string $state, callable $set, callable $get): void {
+                        self::fillExpedienteDefaults(
+                            $state,
+                            $set,
+                            $get,
+                            preserveExisting: true,
+                        );
                     })
                     ->required(),
                 TextInput::make('Codigo_Plan')
@@ -188,15 +260,13 @@ abstract class DocumentoexpedienteResourceBase extends Resource
                     ->default(null),
                 FileUpload::make('archivo')
                     ->label('Archivo PDF')
+                    ->disk('public')
+                    ->visibility('public')
                     ->acceptedFileTypes(['application/pdf'])
                     ->maxSize(10240)
                     ->directory('documentos-expedientes')
                     ->preserveFilenames()
                     ->required(),
-                TextInput::make('csv')
-                    ->required()
-                    ->maxLength(50)
-                    ->default(null),
                 TextInput::make('nregistro')
                     ->maxLength(45)
                     ->default(null),

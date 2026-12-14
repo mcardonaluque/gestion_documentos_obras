@@ -27,7 +27,6 @@ use App\Filament\Support\DateFieldRules;
 use App\Filament\Traits\ZonasFilter;
 use App\Forms\Components\ImportesManagement;
 use App\Forms\Components\PlazosObraInfo;
-use App\Models\AyudaTecnica;
 use App\Models\DatosDeInicioDeObras;
 use App\Models\FormaEjecucion;
 use App\Services\Importes\ImportesManagementRepository;
@@ -395,13 +394,9 @@ class DatosDeInicioDeObrasResource extends BaseResource
                     Action::make('generar_peticion_ayuda_tecnica')
                         ->label('Generar petición')
                         ->icon('heroicon-m-document-arrow-down')
-                        ->visible(static fn (?AyudaTecnica $record): bool => $record?->exists ?? false)
-                        ->action(static function (?AyudaTecnica $record) {
-                            $obra = $record instanceof AyudaTecnica
-                                ? DatosDeInicioDeObras::query()->find($record->expediente_id)
-                                : null;
-
-                            if (! $obra instanceof DatosDeInicioDeObras) {
+                        ->visible(static fn (?DatosDeInicioDeObras $record): bool => self::canGenerateTechnicalAssistancePetition($record))
+                        ->action(static function (?DatosDeInicioDeObras $record) {
+                            if (! $record instanceof DatosDeInicioDeObras) {
                                 Notification::make()
                                     ->title('Debe guardar la obra antes de generar el documento.')
                                     ->warning()
@@ -411,7 +406,7 @@ class DatosDeInicioDeObrasResource extends BaseResource
                             }
 
                             try {
-                                return app(TechnicalAssistanceDocumentService::class)->downloadPdf($obra);
+                                return app(TechnicalAssistanceDocumentService::class)->downloadPdf($record);
                             } catch (\Throwable $exception) {
                                 Notification::make()
                                     ->title('No se pudo generar la petición de ayuda técnica')
@@ -697,6 +692,18 @@ class DatosDeInicioDeObrasResource extends BaseResource
     public static function allowsActaReplanteoPetition(?string $formaEjecucion): bool
     {
         return strtoupper(trim((string) $formaEjecucion)) === 'DIP';
+    }
+
+    /**
+     * Indica si una obra guardada dispone de ayuda técnica para generar su petición.
+     */
+    public static function canGenerateTechnicalAssistancePetition(?DatosDeInicioDeObras $record): bool
+    {
+        if (! $record?->exists) {
+            return false;
+        }
+
+        return $record->ayudaTecnica?->exists ?? false;
     }
 
     public static function validateActaReplanteoPetition(array $data, ?DatosDeInicioDeObras $record = null): void

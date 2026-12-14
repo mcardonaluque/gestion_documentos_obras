@@ -6,6 +6,7 @@ namespace Tests\Unit\Filament\Obras\Resources\DatosDeInicioDeObras;
 
 use App\Filament\Obras\Resources\DatosDeInicioDeObras\Pages\EditDatosDeInicioDeObra;
 use App\Filament\Obras\Resources\DatosDeInicioDeObras\DatosDeInicioDeObrasResource;
+use App\Models\AyudaTecnica;
 use App\Models\DatosDeInicioDeObras;
 use App\Services\Importes\ImportesManagementRepository;
 use Illuminate\Validation\ValidationException;
@@ -128,5 +129,21 @@ final class EditDatosDeInicioDeObraTest extends TestCase
         ], $record);
 
         self::assertFalse(DatosDeInicioDeObrasResource::allowsActaReplanteoPetition('OTRO'));
+    }
+
+    #[Test]
+    public function it_only_shows_the_technical_assistance_petition_for_a_saved_work_with_assistance(): void
+    {
+        $record = new DatosDeInicioDeObras();
+        $record->exists = true;
+        $record->setRelation('ayudaTecnica', null);
+
+        self::assertFalse(DatosDeInicioDeObrasResource::canGenerateTechnicalAssistancePetition($record));
+
+        $ayudaTecnica = new AyudaTecnica();
+        $ayudaTecnica->exists = true;
+        $record->setRelation('ayudaTecnica', $ayudaTecnica);
+
+        self::assertTrue(DatosDeInicioDeObrasResource::canGenerateTechnicalAssistancePetition($record));
     }
 }

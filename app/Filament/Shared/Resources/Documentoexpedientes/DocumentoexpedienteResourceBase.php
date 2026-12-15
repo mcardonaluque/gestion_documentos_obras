@@ -371,21 +371,7 @@ abstract class DocumentoexpedienteResourceBase extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                SelectFilter::make('Codigo_Plan')
-                    ->label('Plan')
-                    ->searchable()
-                    ->preload()
-                    ->optionsLimit(500)
-                    ->options(
-                        fn (): array => Planes::query()
-                            ->orderBy('codigo_plan')
-                            ->get()
-                            ->mapWithKeys(fn ($plan): array => [
-                                $plan->codigo_plan => "{$plan->codigo_plan} - {$plan->denominacion_plan}",
-                            ])
-                            ->toArray()
-                    ),
-                SelectFilter::make('expediente_id')
+                 SelectFilter::make('expediente_id')
                     ->label('Expediente')
                     ->searchable()
                     ->preload()
@@ -401,6 +387,21 @@ abstract class DocumentoexpedienteResourceBase extends Resource
                             ->pluck('expediente_id', 'expediente_id')
                             ->toArray()
                     ),
+                SelectFilter::make('Codigo_Plan')
+                    ->label('Plan')
+                    ->searchable()
+                    ->preload()
+                    ->optionsLimit(500)
+                    ->options(
+                        fn (): array => Planes::query()
+                            ->orderBy('codigo_plan')
+                            ->get()
+                            ->mapWithKeys(fn ($plan): array => [
+                                $plan->codigo_plan => "{$plan->codigo_plan} - {$plan->denominacion_plan}",
+                            ])
+                            ->toArray()
+                    ),
+
                 Filter::make('busqueda')
                     ->label('Búsqueda rápida')
                     ->schema([

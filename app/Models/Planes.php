@@ -22,6 +22,9 @@ class Planes extends Model
     protected $keyType = 'string';
     public $incrementing = false;
     /** Fichas de inicio de obra adscritas al plan. */
+     public $timestamps = false;
+    protected $fillable=['codigo_plan','denominacion_plan', 'Adicional'];
+    protected $casts = ['Adicional' => 'boolean',];
     public function obras():HasMany{
         return $this->hasMany (DatosDeInicioDeObras::class,'codigo_plan','Codigo_Plan');
     }

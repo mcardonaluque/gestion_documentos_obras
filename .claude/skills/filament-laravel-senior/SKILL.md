@@ -1,105 +1,69 @@
 ---
 name: filament-laravel-senior
-description: Escribe, refactoriza y revisa código para FilamentPHP 4.x y Laravel 12 con SQL Server, cumpliendo PHPStan/Larastan de nivel alto, PHPInsights, PSR-12 y Laravel Pint. Usar siempre que el usuario pida crear o modificar Resources, formularios, tablas, infolists, acciones, páginas, widgets, modelos, relaciones, Services, Actions, DTOs, Policies, FormRequests o migraciones en un proyecto Filament/Laravel, o cuando pida corregir errores de PHPStan/Larastan, mejorar la puntuación de PHPInsights, aplicar buenas prácticas, escribir tests, optimizar rendimiento o preparar el despliegue, o revisar la calidad de código PHP, aunque no mencione estas herramientas.
+description: Arquitectura y calidad de código PHP en Laravel 12 - reparto en capas (Services, Actions, DTOs, Repositories), inyección de dependencias, tipado y errores de PHPStan/Larastan, FormRequests, Rules, Policies, colas, caché, manejo de errores y despliegue. Úsala cuando el usuario pida crear o refactorizar un Service, Action, DTO, Policy, FormRequest o Job, extraer lógica de negocio de un Resource o modelo, corregir tipos o errores de PHPStan, o preparar un despliegue. Para Resources, migraciones, consultas y tests usa las skills específicas del proyecto.
 ---
 
-# Desarrollo Filament + Laravel: calidad y mantenibilidad
+# Arquitectura y calidad en Laravel
 
-Stack: Laravel 12, Filament 4.x, SQL Server (driver `sqlsrv`). Herramientas: PHPStan + Larastan (nivel alto), PHPInsights, Laravel Pint (PSR-12).
+Complementa a las demás skills del proyecto. Si algo de aquí contradice a `CLAUDE.md`, a una skill específica o a las convenciones del código existente, **prevalecen estos últimos**.
+
+| Para... | Usa la skill |
+|---|---|
+| Código de Filament | `filament-v4-conventions` |
+| Crear o modificar un Resource | `filament-resource` |
+| Migraciones y consultas | `sqlserver-laravel` |
+| Tests | `filament-pest-tests` |
+| PHPDoc y comentarios | `code-documentation` |
 
 ## Flujo de trabajo
 
-1. Identifica qué se pide y lee **solo** las referencias que apliquen (tabla de abajo).
-2. Si falta información, no preguntes: asume lo razonable y declara las suposiciones al inicio de la respuesta.
-3. Escribe el código siguiendo las reglas de este archivo.
-4. Antes de responder, repasa el checklist final.
+1. Lee **solo** las referencias que apliquen (tabla de abajo).
+2. Mira cómo resuelven lo mismo las clases vecinas y sigue su patrón.
+3. Pregunta si la decisión corresponde al usuario (reglas de negocio, esquema, paquetes, borrados). En detalles menores, asume lo razonable y dilo en el resumen.
+4. Escribe el código y repasa el checklist final.
 
 | Si la tarea toca... | Lee |
 |---|---|
-| Tipos, genéricos, PHPDoc, errores de PHPStan/Larastan | `references/phpstan-larastan.md` |
-| Estructura de capas: Services, Actions, DTOs, Repositories, DI | `references/arquitectura.md` |
-| Resources, formularios, tablas, infolists, acciones, páginas | `references/filament-resources.md` |
+| Services, Actions, DTOs, Repositories, DI | `references/arquitectura.md` |
+| Tipos, genéricos, errores de PHPStan/Larastan | `references/phpstan-larastan.md` |
 | FormRequest, Rules, Policies, autorización | `references/validacion-seguridad.md` |
-| Migraciones, índices, casts, consultas, rendimiento (SQL Server) | `references/sqlserver.md` |
-| Buenas prácticas generales de Laravel (colas, caché, config, errores, despliegue) | `references/laravel-buenas-practicas.md` |
-| Buenas prácticas de Filament (acceso, formularios, tablas, widgets, patrones obsoletos) | `references/filament-buenas-practicas.md` |
-| Escribir o revisar tests (Actions, Resources, Policies, validación) | `references/testing.md` |
+| Colas, caché, configuración, errores, despliegue | `references/laravel-buenas-practicas.md` |
+| Filament: `live()`, enums, widgets, importar/exportar, rendimiento | `references/filament-buenas-practicas.md` |
+| SQL Server: diseño de índices, `INCLUDE`, bloqueos, unique con soft deletes | `references/sqlserver.md` |
 
-## Reglas obligatorias
+Los ejemplos de las referencias usan `strict_types` y `final`; aplícalos según las reglas siguientes.
 
-### Tipado y análisis estático
-- El código debe pasar PHPStan/Larastan sin errores. Evita `mixed`.
-- `declare(strict_types=1);` en todos los archivos. Tipos en parámetros, retornos y propiedades.
-- PHPDoc donde el tipo no se infiere: genéricos en colecciones y relaciones, shapes en arrays. Usa `@param`, `@return` y `@var` solo cuando aporten.
-- Tipa correctamente Models, DTOs y Services.
+## Reglas
 
-### Calidad (PHPInsights)
-- Métodos cortos, baja complejidad ciclomática, una responsabilidad por clase (SRP).
-- Evita múltiples `return` innecesarios: prefiere un flujo con early return solo para guardas; si no, un único retorno.
-- Clases `final` por defecto cuando no estén pensadas para heredarse.
+### Tipado
+- Tipos en parámetros, retornos y propiedades. Evita `mixed`.
+- Genéricos en relaciones y colecciones, y shapes en arrays, cuando el tipo no se infiera.
+- `declare(strict_types=1);` y `final`: en clases **nuevas**, si encajan con las de su carpeta. No los añadas a archivos existentes sin que se pida: pueden cambiar el comportamiento o romper herencias.
+- El proyecto no tiene configuración de PHPStan: úsalo como guía de tipado, no como comprobación obligatoria.
 
 ### Arquitectura
-- Sin lógica de negocio en Resources, Pages ni Models gordos: extrae a Services, Actions, DTOs o Repositories.
-- Inyección de dependencias por constructor. Evita helpers globales (`auth()`, `app()`, `request()`) salvo justificación explícita.
+- Sin lógica de negocio en Resources, Pages ni modelos: extráela a Services o Actions.
+- Dependencias por constructor. `app()` solo en el borde de la UI de Filament.
+- Métodos cortos y una responsabilidad por clase; early return para las guardas.
+- No crees capas nuevas (Repository, DTO) si el caso no las necesita.
 
-### Filament
-- Usa los patrones nativos: Forms, Tables, Infolists, Actions.
-- Reutiliza schemas en clases separadas; evita closures complejas dentro del Resource.
-- Eager loading para evitar N+1.
+### Seguridad
+- Toda entrada externa se valida con FormRequest, Rules o reglas del componente.
+- Toda acción sensible se autoriza con Policy. La Policy no filtra listados: acota también la consulta.
+- Sin datos personales, tokens ni contraseñas en logs.
 
-### Validación y seguridad
-- FormRequest o Rules personalizadas, con validación tipada y documentada.
-- Autorización con Policies; no dejes acciones sin `authorize`/policy.
-
-### Base de datos (SQL Server)
-- Propón índices cuando aplique. Usa casts en los modelos.
-- Evita consultas ineficientes (selects de más, consultas en bucles, `LIKE '%x'`).
-
-### Documentación del código
-- PHPDoc claro en clases y métodos públicos (qué hace, parámetros, retorno, excepciones).
-- Explica brevemente las decisiones importantes.
-- Comentarios en línea solo cuando aporten valor; no narres lo que el código ya dice.
-
-## Buenas prácticas clave
-
-Resumen; el detalle está en `laravel-buenas-practicas.md` y `filament-buenas-practicas.md`.
-
-**Laravel**
-- Activa `Model::shouldBeStrict()` fuera de producción para detectar N+1 y atributos inexistentes.
-- `env()` solo en `config/`; en el resto, `config()` o valores inyectados.
-- Tareas lentas o externas a cola, con jobs idempotentes y `afterCommit`.
-- Controladores delgados: FormRequest → Action/Service → respuesta (API Resources en APIs).
-- `$fillable` explícito, enums para estados y excepciones de dominio propias.
-
-**Filament**
-- El usuario implementa `FilamentUser` (`canAccessPanel`) o nadie entrará en producción.
-- `live(onBlur: true)` en lugar de `live()` indiscriminado; sin lógica de negocio en hooks.
-- `searchable()`/`sortable()` solo en columnas indexadas; sin consultas dentro de `state()`.
-- Acciones con `authorize()` y confirmación si son destructivas, delegando en Actions de dominio.
-- Usa los namespaces actuales de Filament 4 (ver tabla de obsoletos en `filament-buenas-practicas.md`).
-- Despliegue con `filament:optimize` y `optimize`.
-
-**Tests**
-- Actions y Services con tests unitarios; Resources con `livewire()`; Policies y validación cubiertas.
-
-## Formato de respuesta
-
-- Código **completo** (no fragmentos con `...`), cada archivo con su ruta como encabezado, por ejemplo `app/Filament/Resources/Users/UserResource.php`.
-- Una **solución principal** y, si procede, una **alternativa** con sus compromisos.
-- Resumen breve de las decisiones y de las suposiciones hechas.
-- Si propones índices o cambios de esquema, incluye la migración.
+### Laravel
+- `env()` solo en `config/`.
+- Tareas lentas o externas en cola, con jobs idempotentes y `afterCommit`.
+- `$fillable` explícito y enums para estados.
 
 ## Checklist final
 
-- [ ] `strict_types`, tipos en todo, sin `mixed` injustificado
-- [ ] PHPDoc con genéricos en relaciones, colecciones y arrays
-- [ ] Ninguna lógica de negocio en Resource/Page
-- [ ] Dependencias inyectadas, sin helpers globales
-- [ ] Eager loading en tablas y listados
-- [ ] Validación + Policy cubiertas
-- [ ] Casts e índices considerados
-- [ ] Métodos cortos y complejidad baja
-- [ ] Sin patrones obsoletos de Filament; acciones con `authorize()`
+- [ ] Tipos completos, sin `mixed` injustificado
+- [ ] Sin lógica de negocio en Resource, Page o modelo
+- [ ] Dependencias inyectadas
+- [ ] Validación y Policy cubiertas
 - [ ] Tareas pesadas en cola; `env()` solo en `config/`
-- [ ] Tests propuestos para Actions, Policies y validación
-- [ ] Rutas de archivo indicadas y suposiciones explicadas
+- [ ] Mismo estilo que las clases vecinas
+- [ ] Código documentado, tests ejecutados o propuestos y `vendor/bin/pint --dirty`
+- [ ] Suposiciones explicadas en el resumen

@@ -9,6 +9,7 @@ use App\Filament\Obras\Resources\Subsanaciones\Pages\EditSubsanacion;
 use App\Filament\Obras\Resources\Subsanaciones\Pages\ListSubsanacions;
 use App\Filament\Obras\Resources\Subsanaciones\Schemas\SubsanacionForm;
 use App\Models\Subsanacion;
+use App\Models\SubsanacionDocumento;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -39,9 +40,9 @@ class SubsanacionResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Subsanaciones';
 
-    protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-document-check';
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-document-check';
 
-    protected static string | \UnitEnum | null $navigationGroup = 'Documentación';
+    protected static string|\UnitEnum|null $navigationGroup = 'Documentación';
 
     /** Formulario de alta/edición compartido mediante SubsanacionForm. */
     public static function form(Schema $schema): Schema
@@ -54,7 +55,15 @@ class SubsanacionResource extends Resource
     /** Precarga los documentos referenciados para evitar consultas N+1 en el listado. */
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with(['documento', 'documentoSubsanacion']);
+        return parent::getEloquentQuery()->with([
+            'documento',
+            'documentoSubsanacion',
+            'documentosAportados.documento',
+        ])
+            ->withCount([
+                'documentosAportados',
+                'documentosAportados as documentos_validados_count' => fn (Builder $query): Builder => $query->where('estado', SubsanacionDocumento::ESTADO_VALIDADO),
+            ]);
     }
 
     /** Tabla de seguimiento de subsanaciones con estado derivado y filtros. */
@@ -93,6 +102,12 @@ class SubsanacionResource extends Resource
                     ->label('Subsanación')
                     ->date()
                     ->sortable(),
+                TextColumn::make('documentos_aportados_count')
+                    ->label('Aportes')
+                    ->numeric(),
+                TextColumn::make('documentos_validados_count')
+                    ->label('Válidos')
+                    ->numeric(),
                 TextColumn::make('estado')
                     ->label('Estado')
                     ->badge()

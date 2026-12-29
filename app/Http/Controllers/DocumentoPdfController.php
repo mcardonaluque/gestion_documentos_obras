@@ -3,7 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\DocumentoExpediente;
+use App\Models\Expediente;
+use App\Models\User;
+use App\Services\Assignments\ExpedienteAssignmentVisibilityService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -24,6 +28,7 @@ class DocumentoPdfController extends Controller
     public function show(string $documento): BinaryFileResponse|RedirectResponse
     {
         $record = DocumentoExpediente::query()->findOrFail($documento);
+        $this->authorizeDocument($record);
 
         $rutaArchivo = (string) ($record->pdf_source ?? '');
 
@@ -39,7 +44,7 @@ class DocumentoPdfController extends Controller
 
         return response()->file($pdfPath, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="' . basename($pdfPath) . '"',
+            'Content-Disposition' => 'inline; filename="'.basename($pdfPath).'"',
         ]);
     }
 
@@ -48,7 +53,7 @@ class DocumentoPdfController extends Controller
      */
     public function showTemporary(string $archivo): BinaryFileResponse
     {
-        $path = Storage::disk('local')->path('previsualizaciones-pdf/' . basename($archivo));
+        $path = Storage::disk('local')->path('previsualizaciones-pdf/'.basename($archivo));
 
         abort_unless(is_file($path), 404, 'La vista previa ya no está disponible.');
 
@@ -64,6 +69,7 @@ class DocumentoPdfController extends Controller
     public function download(string $documento): BinaryFileResponse|RedirectResponse
     {
         $record = DocumentoExpediente::query()->findOrFail($documento);
+        $this->authorizeDocument($record);
 
         $rutaArchivo = (string) ($record->pdf_source ?? '');
 
@@ -80,5 +86,44 @@ class DocumentoPdfController extends Controller
         return response()->download($pdfPath, basename($pdfPath), [
             'Content-Type' => 'application/pdf',
         ]);
+    }
+
+    /**
+     * Autoriza el acceso al PDF por rol global, pertenencia al tenant o asignación del expediente.
+     *
+     * Los administradores globales mantienen acceso completo; los usuarios de
+     * ayuntamientos y obras solo pueden abrir documentos de sus equipos o expedientes asignados.
+     */
+    private function authorizeDocument(DocumentoExpediente $documento): void
+    {
+        $user = Auth::user();
+
+        abort_unless($user instanceof User, 403);
+
+        if ($user->hasRole('super_admin') || $user->hasGlobalAyuntamientosAccess()) {
+            return;
+        }
+
+        $expedienteId = trim((string) ($documento->expediente_id ?? ''));
+        $teamId = $documento->team_id;
+
+        if ($teamId === null && $expedienteId !== '') {
+            $teamId = Expediente::query()
+                ->where('expediente_id', $expedienteId)
+                ->value('team_id');
+        }
+
+        if ($teamId !== null && $user->team()->whereKey((int) $teamId)->exists()) {
+            return;
+        }
+
+        $assignedIds = app(ExpedienteAssignmentVisibilityService::class)
+            ->assignedExpedienteIdsForUser($user);
+
+        abort_unless(
+            $expedienteId !== '' && in_array($expedienteId, $assignedIds, true),
+            403,
+            'No dispone de acceso a este documento.',
+        );
     }
 }

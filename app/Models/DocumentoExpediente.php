@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -52,7 +53,7 @@ class DocumentoExpediente extends Model
         'destino',
         'procedencia',
         'fase',
-        'destino',
+        'codigo_estado_obra',
         'remitidopor',
         'notificado',
     ];
@@ -62,6 +63,7 @@ class DocumentoExpediente extends Model
         'fechaHelp' => 'date',
         'fecha_solicitud_subsanacion' => 'date',
         'fecha_subsanacion' => 'date',
+        'notificado' => 'boolean',
     ];
 
     /** Expediente administrativo al que pertenece el documento. */
@@ -104,6 +106,18 @@ class DocumentoExpediente extends Model
     public function estados(): BelongsTo
     {
         return $this->belongsTo(TBestadosdeDocumentos::class, 'estado', 'id');
+    }
+
+    /** Fase documental a la que pertenece el documento. */
+    public function faseDocumento(): BelongsTo
+    {
+        return $this->belongsTo(FaseDocumento::class, 'fase', 'cod_fase');
+    }
+
+    /** Estado de tramitación de la obra asociado al documento. */
+    public function estadoObra(): BelongsTo
+    {
+        return $this->belongsTo(TablaDeEstados::class, 'codigo_estado_obra', 'cod_estado');
     }
 
     /** Plan provincial al que pertenece el documento. */
@@ -202,7 +216,10 @@ class DocumentoExpediente extends Model
     }
 
     /**
-     * Resuelve la ruta física del PDF si está disponible en el servidor.
+     * Resuelve el archivo PDF únicamente dentro de discos privados administrados.
+     *
+     * Se rechazan rutas absolutas de Windows, rutas externas y rutas que salgan
+     * del directorio documental configurado en Laravel.
      */
     public function resolvePdfPath(): ?string
     {
@@ -214,26 +231,12 @@ class DocumentoExpediente extends Model
 
         $path = trim((string) $path, " \t\n\r\0\x0B\"'");
 
-        $candidates = [];
-
-        if ((bool) preg_match('/^[A-Za-z]:[\\\\\/]/', $path) || str_starts_with($path, '\\\\')) {
-            $candidates[] = $path;
-        }
-
         $relativePath = ltrim(str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $path), DIRECTORY_SEPARATOR);
+        $privateRoot = Storage::disk('local')->path('documentos-expedientes').DIRECTORY_SEPARATOR;
+        $privateCandidate = Storage::disk('local')->path($relativePath);
 
-        $candidates = array_merge($candidates, [
-            $path,
-            base_path($relativePath),
-            public_path($relativePath),
-            storage_path('app'.DIRECTORY_SEPARATOR.$relativePath),
-            storage_path('app'.DIRECTORY_SEPARATOR.'public'.DIRECTORY_SEPARATOR.$relativePath),
-        ]);
-
-        foreach (array_unique($candidates) as $candidate) {
-            if (is_string($candidate) && is_file($candidate)) {
-                return $candidate;
-            }
+        if (str_starts_with($privateCandidate, $privateRoot) && is_file($privateCandidate)) {
+            return $privateCandidate;
         }
 
         return null;

@@ -7,10 +7,12 @@ namespace App\Filament\Obras\Resources\Subsanaciones\Schemas;
 use App\Models\DocumentoExpediente;
 use App\Models\Expediente;
 use App\Models\FirmanteDocumento;
+use App\Models\SubsanacionDocumento;
 use App\Models\User;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -90,6 +92,38 @@ final class SubsanacionForm
                 ->searchable()
                 ->preload()
                 ->options(fn (callable $get): array => self::documentoOptions($expedienteId ?? $get('expediente_id'))),
+            Repeater::make('documentosAportados')
+                ->label('Documentos aportados y validez')
+                ->relationship()
+                ->schema([
+                    Hidden::make('rol')
+                        ->default(SubsanacionDocumento::ROL_APORTADO),
+                    Select::make('documento_id')
+                        ->label('Documento aportado')
+                        ->required()
+                        ->searchable()
+                        ->preload()
+                        ->options(fn (callable $get): array => self::documentoOptions(
+                            $expedienteId
+                                ?? $get('../../expediente_id')
+                                ?? $get('expediente_id')
+                        )),
+                    Select::make('estado')
+                        ->label('Estado de validez')
+                        ->options([
+                            SubsanacionDocumento::ESTADO_PENDIENTE => 'Pendiente de validar',
+                            SubsanacionDocumento::ESTADO_VALIDADO => 'Validado',
+                            SubsanacionDocumento::ESTADO_RECHAZADO => 'Rechazado',
+                        ])
+                        ->default(SubsanacionDocumento::ESTADO_PENDIENTE)
+                        ->required(),
+                    DatePicker::make('fecha_validacion')
+                        ->label('Fecha de validación'),
+                ])
+                ->defaultItems(0)
+                ->addActionLabel('Añadir documento aportado')
+                ->reorderable(false)
+                ->columnSpanFull(),
             Textarea::make('motivo_subsanacion')
                 ->label('Motivo de la subsanación')
                 ->required()

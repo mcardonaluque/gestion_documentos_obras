@@ -27,6 +27,7 @@ class DatabaseSeeder extends Seeder
             CatalogoTiposDocumentalesSeeder::class,
             CatalogoEstadosElaboracionDocumentoSeeder::class,
             CatalogoTipoFirmasSeeder::class,
+            SubsanacionesPruebaSeeder::class,
         ]);
 
     }

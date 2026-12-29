@@ -4,38 +4,37 @@ namespace App\Filament\Widgets;
 
 use App\Events\SystemEventOccurred;
 use App\Helpers\GetDatosGenerales;
+use App\Models\DocumentoExpediente;
 use App\Models\DocumentoGenerico;
 use App\Models\PlazoObraActivo;
 use App\Services\Prorrogas\ProrrogaRulesService;
 use Carbon\Carbon;
 use Filament\Actions\Action;
-use Filament\Tables\Columns\TextColumn;
+use Filament\Actions\EditAction;
+use Filament\Actions\ViewAction;
+use Filament\Facades\Filament;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Livewire;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\View;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
+use Filament\Widgets\TableWidget as BaseWidget;
 use Illuminate\Http\File;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
-use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
-use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Textarea;
-use Filament\Forms\Components\DatePicker;
-use Filament\Schemas\Components\Livewire;
-use Filament\Actions\EditAction;
-use Filament\Actions\ViewAction;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Grid;
-use App\Models\DocumentoExpediente;
-use Filament\Tables;
-use Filament\Tables\Table;
-use Filament\Widgets\TableWidget as BaseWidget;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\On;
-use Filament\Facades\Filament;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 /**
  * Widget principal de documentos del expediente.
@@ -47,6 +46,7 @@ use Filament\Facades\Filament;
 class DocumentosTable extends BaseWidget
 {
     public ?string $expedienteSeleccionado = null;
+
     public ?string $documentoSeleccionado = null;
 
     /**
@@ -56,8 +56,10 @@ class DocumentosTable extends BaseWidget
      * @var array<int, string>
      */
     public array $fases = [];
+
     protected static ?string $heading = 'Documentos del Expediente';
-    protected int | string | array $columnSpan = 'full';
+
+    protected int|string|array $columnSpan = 'full';
 
     public function getHeading(): string
     {
@@ -82,10 +84,11 @@ class DocumentosTable extends BaseWidget
                 ? 'Documentos del Expediente'
                 : "Documentos del Expediente: {$this->expedienteSeleccionado}")
             ->query(function () {
-                if (!$this->expedienteSeleccionado) {
-                    return DocumentoExpediente::where('idDocumento','0'); // Query vacío
+                if (! $this->expedienteSeleccionado) {
+                    return DocumentoExpediente::where('idDocumento', '0'); // Query vacío
                 }
-               //dd(DocumentoExpediente::where('expediente_id', $this->expedienteSeleccionado));
+
+                // dd(DocumentoExpediente::where('expediente_id', $this->expedienteSeleccionado));
                 return DocumentoExpediente::where('expediente_id', $this->expedienteSeleccionado);
             })
             ->columns([
@@ -170,12 +173,12 @@ class DocumentosTable extends BaseWidget
                             ]),
 
                         TextInput::make('archivo')
-                            ->label('Ruta o URL del PDF')
-                            ->placeholder('X:\\docs\\expediente_ie\\nombrearchivo.pdf o https://...')
+                            ->label('Archivo o URL del PDF')
+                            ->placeholder('documentos-expedientes/nombre.pdf o https://...')
                             ->maxLength(1000)
-                            ->helperText('Admite una ruta física del servidor o un enlace web al PDF.'),
+                            ->helperText('Use una ruta relativa almacenada en el servidor o un enlace web al PDF.'),
 
-                        Livewire::make(\App\Filament\Widgets\DocumentoPdfViewerWidget::class, [
+                        Livewire::make(DocumentoPdfViewerWidget::class, [
                             'compact' => true,
                         ])
                             ->columnSpanFull(),
@@ -240,7 +243,7 @@ class DocumentosTable extends BaseWidget
                     */
                     ->modalContent(fn ($record) => view('filament.widgets.documento-detalle-modal', [
                         'record' => $record,
-                    ]))
+                    ])),
             ])
             ->emptyStateHeading($this->expedienteSeleccionado ? 'No hay documentos' : 'Selecciona un expediente')
             ->emptyStateDescription($this->expedienteSeleccionado ? 'Agrega el primer documento' : 'Haz click en un expediente de la tabla superior')
@@ -248,7 +251,7 @@ class DocumentosTable extends BaseWidget
     }
 
     /**
-     * @param string|array<int, string> $phase Una fase, o varias para un único botón combinado.
+     * @param  string|array<int, string>  $phase  Una fase, o varias para un único botón combinado.
      */
     private function buildCreateDocumentAction(string|array $phase): Action
     {
@@ -277,117 +280,117 @@ class DocumentosTable extends BaseWidget
             Grid::make(1)
                 ->extraAttributes(['class' => 'pdf-split'])
                 ->schema([
-            Section::make()
-                ->schema([
-                    Select::make('expediente_id')
-                        ->label('Expediente')
-                        ->searchable()
-                        ->preload()
-                        ->default(fn () => $this->expedienteSeleccionado)
-                        ->disabled()
-                        ->dehydrated()
-                        ->required(),
-                    TextInput::make('Codigo_Plan')
-                        ->label('Código plan')
-                        ->readOnly()
-                        ->default(fn () => $this->resolveCreateDocumentDefaults($phase)['Codigo_Plan'] ?? null)
-                        ->required(),
-                    TextInput::make('plan_denominacion')
-                        ->label('Denominación del plan')
-                        ->readOnly()
-                        ->default(fn () => $this->resolveCreateDocumentDefaults($phase)['plan_denominacion'] ?? null)
-                        ->dehydrated(false),
-                    TextInput::make('referencia')
-                        ->label('Número obra')
-                        ->readOnly()
-                        ->default(fn () => $this->resolveCreateDocumentDefaults($phase)['referencia'] ?? null)
-                        ->required()
-                        ->numeric(),
-                    TextInput::make('subreferencia')
-                        ->label('Subreferencia')
-                        ->readOnly()
-                        ->default(fn () => $this->resolveCreateDocumentDefaults($phase)['subreferencia'] ?? null)
-                        ->numeric(),
-                    TextInput::make('ao_ejecucion')
-                        ->label('Año ejecución')
-                        ->readOnly()
-                        ->default(fn () => $this->resolveCreateDocumentDefaults($phase)['ao_ejecucion'] ?? null)
-                        ->required()
-                        ->numeric(),
-                    TextInput::make('municipio_nombre')
-                        ->label('Municipio')
-                        ->readOnly()
-                        ->default(fn () => $this->resolveCreateDocumentDefaults($phase)['municipio_nombre'] ?? null)
-                        ->dehydrated(false),
-                    TextInput::make('estado_nombre')
-                        ->label('Estado de la obra')
-                        ->readOnly()
-                        ->default(fn () => $this->resolveCreateDocumentDefaults($phase)['estado_nombre'] ?? null)
-                        ->dehydrated(false),
-                    TextInput::make('forma_ejecucion_nombre')
-                        ->label('Forma de ejecución')
-                        ->readOnly()
-                        ->default(fn () => $this->resolveCreateDocumentDefaults($phase)['forma_ejecucion_nombre'] ?? null)
-                        ->dehydrated(false),
-                    Select::make('cod_documento')
-                        ->label('Tipo Documento')
-                        ->options(DocumentoGenerico::getOptionsForPhases((array) $phase))
-                        ->searchable()
-                        ->required()
-                        ->preload(),
-                    Textarea::make('descripcion')
-                        ->label('Descripción'),
-                    DatePicker::make('fechaincorporacion')
-                        ->label('Fecha Incorporación'),
-                    FileUpload::make('archivo_subido')
-                        ->label('Subir archivo PDF')
-                        ->acceptedFileTypes(['application/pdf'])
-                        ->maxSize(10240)
-                        ->disk('public')
-                        ->directory('documentos-expedientes')
-                        ->preserveFilenames()
-                        ->live()
-                        ->afterStateUpdated(function ($state, callable $set): void {
-                            $set('preview_url', $this->buildTemporaryPreviewUrl($state));
-                        })
-                        ->columnSpanFull(),
-                    Hidden::make('preview_url')
-                        ->dehydrated(false),
-                    TextInput::make('archivo')
-                        ->label('Ruta o URL del PDF')
-                        ->placeholder('X:\\docs\\expediente_ie\\nombrearchivo.pdf o https://...')
-                        ->maxLength(1000)
-                        ->helperText('Alternativa a la subida: admite una ruta física del servidor o un enlace web al PDF.')
-                        ->default(null),
-                    TextInput::make('csv')
-                        ->maxLength(255)
-                        ->default(null),
-                    TextInput::make('nregistro')
-                        ->maxLength(45)
-                        ->default(null),
-                    TextInput::make('nsecuencia')
-                        ->label('Nº secuencia')
-                        ->readOnly()
-                        ->numeric()
-                        ->default(fn () => $this->resolveCreateDocumentDefaults($phase)['nsecuencia'] ?? null),
-                    DatePicker::make('fechaHelp'),
-                    Select::make('estado')
-                        ->relationship('estados', 'nombre')
-                        ->required(),
-                    Select::make('team_id')
-                        ->label('Municipio')
-                        ->relationship('team', 'name')
-                        ->default(fn () => $this->resolveCreateDocumentDefaults($phase)['team_id'] ?? Filament::getTenant()?->id),
-                    Select::make('destino')
-                        ->relationship('destinos', 'destino')
-                        ->label('Destino'),
-                    Select::make('procedencia')
-                        ->relationship('procedencias', 'destino')
-                        ->label('Procedencia'),
-                ])
-                ->columns(2),
-            View::make('filament.widgets.documento-pdf-temp-preview')
-                ->viewData(fn (Get $get): array => ['previewUrl' => $get('preview_url')]),
+                    Section::make()
+                        ->schema([
+                            Select::make('expediente_id')
+                                ->label('Expediente')
+                                ->searchable()
+                                ->preload()
+                                ->default(fn () => $this->expedienteSeleccionado)
+                                ->disabled()
+                                ->dehydrated()
+                                ->required(),
+                            TextInput::make('Codigo_Plan')
+                                ->label('Código plan')
+                                ->readOnly()
+                                ->default(fn () => $this->resolveCreateDocumentDefaults($phase)['Codigo_Plan'] ?? null)
+                                ->required(),
+                            TextInput::make('plan_denominacion')
+                                ->label('Denominación del plan')
+                                ->readOnly()
+                                ->default(fn () => $this->resolveCreateDocumentDefaults($phase)['plan_denominacion'] ?? null)
+                                ->dehydrated(false),
+                            TextInput::make('referencia')
+                                ->label('Número obra')
+                                ->readOnly()
+                                ->default(fn () => $this->resolveCreateDocumentDefaults($phase)['referencia'] ?? null)
+                                ->required()
+                                ->numeric(),
+                            TextInput::make('subreferencia')
+                                ->label('Subreferencia')
+                                ->readOnly()
+                                ->default(fn () => $this->resolveCreateDocumentDefaults($phase)['subreferencia'] ?? null)
+                                ->numeric(),
+                            TextInput::make('ao_ejecucion')
+                                ->label('Año ejecución')
+                                ->readOnly()
+                                ->default(fn () => $this->resolveCreateDocumentDefaults($phase)['ao_ejecucion'] ?? null)
+                                ->required()
+                                ->numeric(),
+                            TextInput::make('municipio_nombre')
+                                ->label('Municipio')
+                                ->readOnly()
+                                ->default(fn () => $this->resolveCreateDocumentDefaults($phase)['municipio_nombre'] ?? null)
+                                ->dehydrated(false),
+                            TextInput::make('estado_nombre')
+                                ->label('Estado de la obra')
+                                ->readOnly()
+                                ->default(fn () => $this->resolveCreateDocumentDefaults($phase)['estado_nombre'] ?? null)
+                                ->dehydrated(false),
+                            TextInput::make('forma_ejecucion_nombre')
+                                ->label('Forma de ejecución')
+                                ->readOnly()
+                                ->default(fn () => $this->resolveCreateDocumentDefaults($phase)['forma_ejecucion_nombre'] ?? null)
+                                ->dehydrated(false),
+                            Select::make('cod_documento')
+                                ->label('Tipo Documento')
+                                ->options(DocumentoGenerico::getOptionsForPhases((array) $phase))
+                                ->searchable()
+                                ->required()
+                                ->preload(),
+                            Textarea::make('descripcion')
+                                ->label('Descripción'),
+                            DatePicker::make('fechaincorporacion')
+                                ->label('Fecha Incorporación'),
+                            FileUpload::make('archivo_subido')
+                                ->label('Subir archivo PDF')
+                                ->acceptedFileTypes(['application/pdf'])
+                                ->maxSize(10240)
+                                ->disk('public')
+                                ->directory('documentos-expedientes')
+                                ->preserveFilenames()
+                                ->live()
+                                ->afterStateUpdated(function ($state, callable $set): void {
+                                    $set('preview_url', $this->buildTemporaryPreviewUrl($state));
+                                })
+                                ->columnSpanFull(),
+                            Hidden::make('preview_url')
+                                ->dehydrated(false),
+                            TextInput::make('archivo')
+                                ->label('Archivo o URL del PDF')
+                                ->placeholder('documentos-expedientes/nombre.pdf o https://...')
+                                ->maxLength(1000)
+                                ->helperText('Alternativa a la subida: use una ruta relativa almacenada o un enlace web al PDF.')
+                                ->default(null),
+                            TextInput::make('csv')
+                                ->maxLength(255)
+                                ->default(null),
+                            TextInput::make('nregistro')
+                                ->maxLength(45)
+                                ->default(null),
+                            TextInput::make('nsecuencia')
+                                ->label('Nº secuencia')
+                                ->readOnly()
+                                ->numeric()
+                                ->default(fn () => $this->resolveCreateDocumentDefaults($phase)['nsecuencia'] ?? null),
+                            DatePicker::make('fechaHelp'),
+                            Select::make('estado')
+                                ->relationship('estados', 'nombre')
+                                ->required(),
+                            Select::make('team_id')
+                                ->label('Municipio')
+                                ->relationship('team', 'name')
+                                ->default(fn () => $this->resolveCreateDocumentDefaults($phase)['team_id'] ?? Filament::getTenant()?->id),
+                            Select::make('destino')
+                                ->relationship('destinos', 'destino')
+                                ->label('Destino'),
+                            Select::make('procedencia')
+                                ->relationship('procedencias', 'destino')
+                                ->label('Procedencia'),
+                        ])
+                        ->columns(2),
+                    View::make('filament.widgets.documento-pdf-temp-preview')
+                        ->viewData(fn (Get $get): array => ['previewUrl' => $get('preview_url')]),
                 ]),
         ];
     }
@@ -400,7 +403,7 @@ class DocumentosTable extends BaseWidget
             return null;
         }
 
-        $name = Str::uuid() . '.pdf';
+        $name = Str::uuid().'.pdf';
 
         Storage::disk('local')->putFileAs('previsualizaciones-pdf', new File($file->getRealPath()), $name);
 
@@ -417,7 +420,7 @@ class DocumentosTable extends BaseWidget
                 ->implode(', ');
 
             throw ValidationException::withMessages([
-                'cod_documento' => 'El tipo de documento seleccionado no corresponde a la fase ' . $phaseNames . '.',
+                'cod_documento' => 'El tipo de documento seleccionado no corresponde a la fase '.$phaseNames.'.',
             ]);
         }
 

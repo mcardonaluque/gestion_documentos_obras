@@ -6,6 +6,7 @@ namespace App\Services\Subsanaciones;
 
 use App\Models\DocumentoExpediente;
 use App\Models\Subsanacion;
+use App\Models\SubsanacionDocumento;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -22,7 +23,7 @@ final class SubsanacionResolucionService
     /**
      * Resuelve una subsanación pendiente incorporando el documento aportado.
      *
-     * @param  array{archivo: string, descripcion?: string|null}  $data
+     * @param  array{archivo?: string, descripcion?: string|null, archivos?: array<int, array{archivo: string, descripcion?: string|null}>}  $data
      */
     public function subsanar(Subsanacion $subsanacion, array $data): void
     {
@@ -39,11 +40,61 @@ final class SubsanacionResolucionService
                 ]);
             }
 
-            $documento = $this->crearDocumentoSubsanacion($pendiente, $data);
+            $aportes = $data['archivos'] ?? [];
 
-            // El hook saved() de Subsanacion sincroniza las fechas espejo del documento requerido.
+            if ($aportes === [] && filled($data['archivo'] ?? null)) {
+                $aportes = [[
+                    'archivo' => (string) $data['archivo'],
+                    'descripcion' => $data['descripcion'] ?? null,
+                ]];
+            }
+
+            if ($aportes === []) {
+                throw ValidationException::withMessages([
+                    'archivo' => 'Debe aportar al menos un documento.',
+                ]);
+            }
+
+            $primerDocumento = null;
+
+            foreach ($aportes as $aporte) {
+                if (blank($aporte['archivo'] ?? null)) {
+                    continue;
+                }
+
+                $documento = $this->crearDocumentoSubsanacion(
+                    $pendiente,
+                    [
+                        'archivo' => (string) $aporte['archivo'],
+                        'descripcion' => $aporte['descripcion'] ?? null,
+                    ],
+                );
+
+                $primerDocumento ??= $documento;
+
+                SubsanacionDocumento::query()->updateOrCreate(
+                    [
+                        'subsanacion_id' => $pendiente->getKey(),
+                        'documento_id' => (string) $documento->getKey(),
+                        'rol' => SubsanacionDocumento::ROL_APORTADO,
+                    ],
+                    [
+                        'sustituye_documento_id' => (string) $pendiente->documento_id,
+                        'estado' => SubsanacionDocumento::ESTADO_PENDIENTE,
+                    ],
+                );
+            }
+
+            if (! $primerDocumento instanceof DocumentoExpediente) {
+                throw ValidationException::withMessages([
+                    'archivo' => 'No se ha podido incorporar ningún documento aportado.',
+                ]);
+            }
+
+            // Se mantiene el campo legado apuntando al primer aporte para
+            // compatibilidad con pantallas y procesos anteriores.
             $pendiente->forceFill([
-                'documento_subsanacion_id' => (string) $documento->getKey(),
+                'documento_subsanacion_id' => (string) $primerDocumento->getKey(),
                 'fecha_subsanacion' => now()->toDateString(),
             ])->save();
         });

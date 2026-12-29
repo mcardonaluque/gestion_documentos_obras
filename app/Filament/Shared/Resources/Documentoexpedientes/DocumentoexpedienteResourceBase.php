@@ -260,8 +260,8 @@ abstract class DocumentoexpedienteResourceBase extends Resource
                     ->default(null),
                 FileUpload::make('archivo')
                     ->label('Archivo PDF')
-                    ->disk('public')
-                    ->visibility('public')
+                    ->disk('local')
+                    ->visibility('private')
                     ->acceptedFileTypes(['application/pdf'])
                     ->maxSize(10240)
                     ->directory('documentos-expedientes')
@@ -371,7 +371,7 @@ abstract class DocumentoexpedienteResourceBase extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                 SelectFilter::make('expediente_id')
+                SelectFilter::make('expediente_id')
                     ->label('Expediente')
                     ->searchable()
                     ->preload()

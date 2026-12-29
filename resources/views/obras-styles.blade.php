@@ -445,19 +445,22 @@
         <div class="custom-tab" data-tab="Documentos">
             📁Documentación
             <div class="custom-submenu">
-                <a href="/obras/expedientes" class="custom-submenu-item">
-                    📋 Documentos de Incio
+                <a href="/obras/documentoexpedientes?fase=inicio" class="custom-submenu-item">
+                    📋 Documentos de Inicio
                 </a>
-                <a href="/obras/documentoexpedientes" class="custom-submenu-item">
+                <a href="/obras/documentoexpedientes?fase=proyecto" class="custom-submenu-item">
                     🗒️ Documentos de Proyectos
                 </a>
-                <a href="/obras/documentoexpedientes" class="custom-submenu-item">
+                <a href="/obras/documentoexpedientes?fase=aprobacion" class="custom-submenu-item">
+                    🗒️ Documentos de Aprobación
+                </a>
+                <a href="/obras/documentoexpedientes?fase=cesion" class="custom-submenu-item">
                     🗒️ Documentos de Cesión
                 </a>
-                <a href="/obras/documentoexpedientes" class="custom-submenu-item">
+                <a href="/obras/documentoexpedientes?fase=ejecucion" class="custom-submenu-item">
                     🗒️ Documentos de Ejecución
                 </a>
-                <a href="/obras/documentoexpedientes" class="custom-submenu-item">
+                <a href="/obras/documentoexpedientes?fase=justificacion" class="custom-submenu-item">
                     🗒️ Documentos de Justificación
                 </a>
             </div>

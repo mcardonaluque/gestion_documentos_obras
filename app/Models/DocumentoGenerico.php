@@ -82,6 +82,10 @@ class DocumentoGenerico extends Model
             return null;
         }
 
+        if (str_contains($normalized, 'inicio')) {
+            return 'inicio';
+        }
+
         if (str_contains($normalized, 'justific')) {
             return 'justificacion';
         }
@@ -113,6 +117,7 @@ class DocumentoGenerico extends Model
     public static function phaseLabel(?string $phase): string
     {
         return match (self::normalizePhase($phase)) {
+            'inicio' => 'Inicio',
             'proyecto' => 'Proyecto',
             'aprobacion' => 'Aprobación',
             'cesion' => 'Cesión',
@@ -127,7 +132,8 @@ class DocumentoGenerico extends Model
      * Códigos de fase_doc que corresponden a cada fase. ALL aplica a todas las fases.
      */
     private const PHASE_CODES = [
-        'proyecto' => ['INI', 'PPR'],
+        'inicio' => ['INI'],
+        'proyecto' => ['PPR'],
         'aprobacion' => ['APR'],
         'cesion' => ['CES'],
         'contratacion' => [],
@@ -146,7 +152,7 @@ class DocumentoGenerico extends Model
     /**
      * Restringe los tipos de documento a los definidos para cualquiera de las fases indicadas.
      *
-     * @param array<int, string|null> $phases
+     * @param  array<int, string|null>  $phases
      */
     public function scopeForPhases(Builder $query, array $phases): Builder
     {
@@ -168,7 +174,7 @@ class DocumentoGenerico extends Model
     /**
      * Opciones id => nombre de documentos aplicables a las fases indicadas.
      *
-     * @param array<int, string|null> $phases
+     * @param  array<int, string|null>  $phases
      */
     public static function getOptionsForPhases(array $phases): array
     {
@@ -182,7 +188,7 @@ class DocumentoGenerico extends Model
     /**
      * Indica si este tipo documental pertenece a alguna de las fases indicadas.
      *
-     * @param array<int, string|null> $phases
+     * @param  array<int, string|null>  $phases
      */
     public function belongsToPhases(array $phases): bool
     {
@@ -261,5 +267,3 @@ class DocumentoGenerico extends Model
         return $this->hasMany(DocumentoGenericoVariable::class, 'documento_generico_id', 'id');
     }
 }
-
-

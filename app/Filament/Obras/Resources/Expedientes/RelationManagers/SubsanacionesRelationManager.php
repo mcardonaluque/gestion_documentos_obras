@@ -6,9 +6,10 @@ namespace App\Filament\Obras\Resources\Expedientes\RelationManagers;
 
 use App\Filament\Obras\Resources\Subsanaciones\SubsanacionResource;
 use App\Models\Subsanacion;
+use App\Models\SubsanacionDocumento;
+use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
-use Filament\Actions\Action;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -34,7 +35,11 @@ class SubsanacionesRelationManager extends RelationManager
     {
         return $table
             ->recordTitleAttribute('motivo_subsanacion')
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['documento', 'documentoSubsanacion']))
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with([
+                'documento',
+                'documentoSubsanacion',
+                'documentosAportados.documento',
+            ]))
             ->defaultSort('fecha_solicitud_subsanacion', 'desc')
             ->columns([
                 TextColumn::make('documento.descripcion')
@@ -57,6 +62,14 @@ class SubsanacionesRelationManager extends RelationManager
                 TextColumn::make('documentoSubsanacion.descripcion')
                     ->label('Documento de subsanación')
                     ->limit(40),
+                TextColumn::make('documentosAportados')
+                    ->label('Aportes')
+                    ->state(fn (Subsanacion $record): string => (string) $record->documentosAportados->count()),
+                TextColumn::make('documentosValidados')
+                    ->label('Documentos válidos')
+                    ->state(fn (Subsanacion $record): string => (string) $record->documentosAportados
+                        ->where('estado', SubsanacionDocumento::ESTADO_VALIDADO)
+                        ->count()),
                 TextColumn::make('estado')
                     ->label('Estado')
                     ->badge()

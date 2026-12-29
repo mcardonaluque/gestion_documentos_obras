@@ -1,6 +1,6 @@
 # Filament 4.x: buenas prácticas
 
-Estas prácticas complementan `filament-resources.md`. Verifica siempre contra la documentación de la versión instalada (`filamentphp.com/docs/4.x`); no mezcles patrones de otras versiones mayores.
+Estas prácticas complementan las skills `filament-v4-conventions` y `filament-resource`. Verifica siempre contra la documentación de la versión instalada (`filamentphp.com/docs/4.x`); no mezcles patrones de otras versiones mayores.
 
 ## Contenido
 1. Acceso al panel y autorización

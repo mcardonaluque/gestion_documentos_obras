@@ -160,6 +160,15 @@ class NormativaPpacResource extends Resource
                         DateTimePicker::make('fecha_convenio')
                             ->label('Fecha de convenio')
                             ->nullable(),
+                        TextInput::make('bop')
+                            ->label('Número BOP')
+                            ->helperText('Número del Boletín Oficial de la Provincia.')
+                            ->maxLength(50)
+                            ->nullable(),
+                        DateTimePicker::make('fecha_bod')
+                            ->label('Fecha BOP')
+                            ->helperText('Fecha de publicación del Boletín Oficial de la Provincia.')
+                            ->nullable(),
                         DateTimePicker::make('fecha_limite_terminacion_plan')
                             ->label('Fecha límite de ejecución de obras')
                             ->required()
@@ -250,6 +259,8 @@ class NormativaPpacResource extends Resource
                 TextColumn::make('fecha_aprobacion_plan')->label('Aprobación')->date()->sortable(),
                 TextColumn::make('fecha_publicacion_definitiva')->label('Publicación')->date()->sortable(),
                 TextColumn::make('fecha_convenio')->label('Convenio')->date()->sortable(),
+                TextColumn::make('bop')->label('Número BOP')->searchable(),
+                TextColumn::make('fecha_bod')->label('Fecha BOP')->date()->sortable(),
                 TextColumn::make('fecha_limite_terminacion_plan')->label('Límite Ejecución')->date()->sortable(),
                 TextColumn::make('fecha_limite_justificacion')->label('Límite justificación')->date()->sortable(),
                 TextColumn::make('fecha_limite_cesion_obra')->label('Límite cesión obra')->date(),

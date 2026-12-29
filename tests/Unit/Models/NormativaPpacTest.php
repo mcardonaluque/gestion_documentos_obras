@@ -12,11 +12,13 @@ final class NormativaPpacTest extends TestCase
 {
     public function test_allows_mass_assigning_diputacion_and_ayuntamiento_deadline_fields(): void
     {
-        $model = new NormativaPpac();
+        $model = new NormativaPpac;
 
         $model->fill([
             'fecha_limite_contratacion' => '2026-08-11 00:00:00',
             'fecha_limite_justificacion' => '2026-08-11 00:00:00',
+            'bop' => 'BOP-2026-123',
+            'fecha_bod' => '2026-08-10 00:00:00',
             'fecha_limite_presentacion_proyectoD' => '2026-08-11 00:00:00',
             'fecha_limite_presentacion_documentacionD' => '2026-08-11 00:00:00',
             'fecha_documentacionD_asiguiente' => '2026-08-11 00:00:00',
@@ -29,6 +31,8 @@ final class NormativaPpacTest extends TestCase
 
         $this->assertSame('2026-08-11 00:00:00', $model->getAttribute('fecha_limite_contratacion')->toDateTimeString());
         $this->assertSame('2026-08-11 00:00:00', $model->getAttribute('fecha_limite_justificacion')->toDateTimeString());
+        $this->assertSame('BOP-2026-123', $model->getAttribute('bop'));
+        $this->assertSame('2026-08-10 00:00:00', $model->getAttribute('fecha_bod')->toDateTimeString());
         $this->assertSame('2026-08-11 00:00:00', $model->getAttribute('fecha_documentacionD_asiguiente')->toDateTimeString());
         $this->assertSame('2026-08-11 00:00:00', $model->getAttribute('fecha_documentacionA_asiguiente')->toDateTimeString());
         $this->assertSame('2026-08-11 00:00:00', $model->getAttribute('fecha_proyectoD_siguiente')->toDateTimeString());
@@ -50,7 +54,7 @@ final class NormativaPpacTest extends TestCase
 
     public function test_syncs_derived_fields_when_plan_or_publication_date_change(): void
     {
-        $model = new NormativaPpac();
+        $model = new NormativaPpac;
         $model->fill([
             'ao_plan' => 2025,
             'fecha_publicacion_definitiva' => '2026-08-11 00:00:00',

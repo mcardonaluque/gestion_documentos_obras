@@ -38,9 +38,9 @@ class SubsanacionGeneralResource extends Resource
 
     protected static ?string $navigationLabel = 'Subsanaciones';
 
-    protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-document-check';
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-document-check';
 
-    protected static string | \UnitEnum | null $navigationGroup = 'Aprobacion de Obras';
+    protected static string|\UnitEnum|null $navigationGroup = 'Aprobacion de Obras';
 
     /** Documentos con expediente asociado, sobre los que puede pedirse subsanación. */
     public static function getEloquentQuery(): Builder
@@ -94,8 +94,9 @@ class SubsanacionGeneralResource extends Resource
                     ->sortable()
                     ->placeholder('—'),
                 TextColumn::make('estado_subsanacion')
-                    ->label('Subsanación')
-                    ->state(fn (DocumentoExpediente $record): string => $record->estado_subsanacion ?? 'Sin solicitar')
+                    ->label('Estado de subsanación')
+                    ->state(fn (DocumentoExpediente $record): string => $record->estado_subsanacion
+                        ?? 'Sin subsanación solicitada')
                     ->badge()
                     ->color(fn (string $state): string => match ($state) {
                         'Subsanación solicitada' => 'warning',

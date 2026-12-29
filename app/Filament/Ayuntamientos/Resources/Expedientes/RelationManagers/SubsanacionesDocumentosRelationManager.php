@@ -31,7 +31,7 @@ class SubsanacionesDocumentosRelationManager extends RelationManager
         return $table
             ->recordTitleAttribute('motivo_subsanacion')
             ->modifyQueryUsing(fn (Builder $query): Builder => $query
-                ->with(['documento', 'documentoSubsanacion']))
+                ->with(['documento', 'documentoSubsanacion', 'documentosAportados.documento']))
             ->defaultSort('fecha_solicitud_subsanacion', 'desc')
             ->columns([
                 TextColumn::make('documento.descripcion')
@@ -57,6 +57,9 @@ class SubsanacionesDocumentosRelationManager extends RelationManager
                 TextColumn::make('documentoSubsanacion.descripcion')
                     ->label('Documento aportado')
                     ->limit(40),
+                TextColumn::make('documentosAportados')
+                    ->label('Aportes')
+                    ->state(fn (Subsanacion $record): string => (string) $record->documentosAportados->count()),
                 TextColumn::make('estado')
                     ->label('Estado')
                     ->badge()

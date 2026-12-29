@@ -10,7 +10,7 @@
 
 ## 1. Reglas generales
 
-- `declare(strict_types=1);` y tipos nativos en todo.
+- Tipos nativos en todo. `declare(strict_types=1);` en clases nuevas, si encaja con las de su carpeta; no lo añadas a archivos existentes sin que se pida.
 - No uses `mixed`. Si algo llega sin tipo (request, config, JSON), valídalo y conviértelo a un tipo concreto o a un DTO.
 - No silencies con `@phpstan-ignore` salvo caso documentado y con motivo.
 - Prefiere `readonly` en DTOs y value objects.

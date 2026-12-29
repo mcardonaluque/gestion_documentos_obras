@@ -104,6 +104,21 @@ class Subsanacion extends Model
             $subsanacion->fillDatosObraDesdeDocumento();
         });
 
+        static::created(function (self $subsanacion): void {
+            if (filled($subsanacion->documento_id)) {
+                SubsanacionDocumento::query()->updateOrCreate(
+                    [
+                        'subsanacion_id' => $subsanacion->getKey(),
+                        'documento_id' => (string) $subsanacion->documento_id,
+                        'rol' => SubsanacionDocumento::ROL_OBJETO,
+                    ],
+                    [
+                        'estado' => SubsanacionDocumento::ESTADO_VALIDADO,
+                    ],
+                );
+            }
+        });
+
         static::saved(function (self $subsanacion): void {
             $subsanacion->documento()->update([
                 'fecha_solicitud_subsanacion' => $subsanacion->fecha_solicitud_subsanacion,
@@ -137,6 +152,38 @@ class Subsanacion extends Model
     public function documentoSubsanacion(): BelongsTo
     {
         return $this->belongsTo(DocumentoExpediente::class, 'documento_subsanacion_id', 'idDocumento');
+    }
+
+    /**
+     * Documentos objeto y aportados asociados a esta subsanación.
+     *
+     * @return HasMany<SubsanacionDocumento, $this>
+     */
+    public function documentosRelacion(): HasMany
+    {
+        return $this->hasMany(SubsanacionDocumento::class, 'subsanacion_id');
+    }
+
+    /**
+     * Documentos originales afectados por esta subsanación.
+     *
+     * @return HasMany<SubsanacionDocumento, $this>
+     */
+    public function documentosObjeto(): HasMany
+    {
+        return $this->documentosRelacion()
+            ->where('rol', SubsanacionDocumento::ROL_OBJETO);
+    }
+
+    /**
+     * Documentos aportados y su estado de validez.
+     *
+     * @return HasMany<SubsanacionDocumento, $this>
+     */
+    public function documentosAportados(): HasMany
+    {
+        return $this->documentosRelacion()
+            ->where('rol', SubsanacionDocumento::ROL_APORTADO);
     }
 
     /**
